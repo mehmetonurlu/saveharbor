@@ -16,55 +16,63 @@
 <main>
   <div class="kicker">SaveHarbor</div>
   <h1>Gizlilik Politikası</h1>
-  <p class="meta">Son güncelleme: 3 Aralık 2026 (arkadaşlar ve sohbet eklendi)</p>
+  <p class="meta">Son güncelleme: 4 Aralık 2026</p>
 
-  <p>SaveHarbor, Windows bilgisayarında çalışan bir oyun kütüphanesi uygulamasıdır. Bu politika, uygulamanın hangi bilgileri kullandığını, nerede sakladığını ve kimseyle paylaşmadığını anlatır. Kısacası: <b>oyun listen, süreler ve save'lerin senin bilgisayarında ve senin Google Drive'ında kalır.</b> Sadece arkadaşlık ve sohbet özellikleri için gereken bilgiler (aşağıda tek tek yazıyor) ortak bir veritabanında tutulur.</p>
+  <p>SaveHarbor, Windows bilgisayarında çalışan ücretsiz bir oyun kütüphanesi uygulamasıdır. Bu politika, uygulamanın hangi bilgileri kullandığını, nerede sakladığını ve kimlerin görebildiğini anlatır.</p>
+  <p class="note">Kısacası: <b>oyun listen, oynama sürelerin ve save'lerin senin bilgisayarında ve senin Google Drive'ında kalır.</b> Google ile giriş yaptığında sadece arkadaşlar ve sohbet için gereken bilgiler (aşağıda tek tek yazıyor) SaveHarbor'un Firebase veritabanında tutulur. SaveHarbor'un kendine ait bir sunucusu yoktur ve hiçbir veri satılmaz.</p>
+
+  <h2>Giriş yapmadan</h2>
+  <p>Google ile giriş yapmadan da SaveHarbor'u kullanabilirsin: oyunların bulunur, süren tutulur, save'lerin bilgisayarında yedeklenir. Bu durumda hesabınla ya da kişisel bilgilerinle ilgili hiçbir şey bilgisayarından çıkmaz; uygulama sadece aşağıdaki "Uygulamanın bağlandığı diğer hizmetler" bölümündeki herkese açık kaynaklara bağlanır. Drive yedekleme ve arkadaşlar/sohbet, Google ile giriş yapınca açılır.</p>
 
   <h2>Google hesabından erişilen bilgiler</h2>
   <p>"Google ile giriş yap" dediğinde SaveHarbor senden şu izinleri ister:</p>
   <ul>
-    <li><b>Temel profil bilgileri</b> (openid, email, profile): adın, e-posta adresin ve profil fotoğrafın. Bunlar sadece uygulamanın içinde profilini göstermek ve hangi hesabın bağlı olduğunu anlamak için kullanılır.</li>
-    <li><b>Google Drive, sadece uygulamanın oluşturduğu dosyalar</b> (drive.file): SaveHarbor Drive'ında "SaveHarbor-Don't Delete" adında bir klasör oluşturur ve oyun save yedeklerini (zip dosyaları) oraya yükler, gerektiğinde oradan indirir. Bu izin sayesinde SaveHarbor <b>Drive'ındaki diğer dosyalarını göremez, okuyamaz, değiştiremez.</b></li>
+    <li><b>Temel profil bilgileri</b> (openid, email, profile): adın, e-posta adresin ve profil fotoğrafın. Bunlar uygulamanın içinde profilini göstermek, hangi hesabın bağlı olduğunu anlamak ve arkadaşlık özellikleri için (aşağıda) kullanılır.</li>
+    <li><b>Google Drive, sadece uygulamanın oluşturduğu dosyalar</b> (drive.file): SaveHarbor Drive'ında "SaveHarbor-Don't Delete" adında bir klasör oluşturur ve oyun save yedeklerini (zip dosyaları) oraya yükler, sen istediğinde oradan indirir. Bu izin sayesinde SaveHarbor <b>Drive'ındaki diğer dosyalarını göremez, okuyamaz, değiştiremez.</b></li>
   </ul>
 
   <h2>Bilgisayarında saklananlar</h2>
   <ul>
-    <li>Oyun listen, oynama süreleri, ayarlar ve yerel save yedekleri: <b>%APPDATA%\SaveHarbor</b> klasöründe.</li>
+    <li>Oyun listen, oynama süreleri, ayarlar, yerel save yedekleri ve oyun kapakları: <b>%APPDATA%\SaveHarbor</b> klasöründe.</li>
     <li>Google oturum anahtarı: aynı klasörde, Windows'un kendi şifrelemesiyle (DPAPI) şifreli olarak. Sadece senin Windows kullanıcı hesabın açabilir.</li>
     <li>Profil fotoğrafının bir kopyası: internetsiz de görünsün diye aynı klasörde.</li>
+    <li>Hangi oyunu oynadığını anlamak için SaveHarbor bilgisayarında çalışan programların adlarına ve konumlarına bakar (Minecraft gibi Java ile çalışan oyunlarda programın başlatma komutuna da). Bu bilgiler sadece bilgisayarında kullanılır, hiçbir yere gönderilmez. Dışarıya giden tek şey, aşağıda anlatıldığı gibi arkadaşlarının gördüğü oyun adıdır.</li>
   </ul>
 
   <h2>Google Drive'ına yüklenenler</h2>
-  <p>Sadece oyunlarının save dosyaları (zip olarak) ve her yedeğin içinde küçük bir bilgi dosyası: oyunun adı, yedeğin tarihi ve yedeği alan bilgisayarın adı. Bilgisayar adı, aynı hesabı birden fazla bilgisayarda kullanırken hangi save'in nereden geldiğini görebilmen içindir.</p>
+  <p>Sadece oyunlarının save dosyaları (zip olarak) ve her yedeğin içinde küçük bir bilgi dosyası: oyunun adı, yedeğin tarihi ve yedeği alan bilgisayarın adı. Bilgisayar adı, aynı hesabı birden fazla bilgisayarda kullanırken hangi save'in nereden geldiğini görebilmen içindir. Drive'ındaki bu dosyaları sadece sen (ve Drive'ını paylaştığın kişiler) görebilir; geliştirici göremez.</p>
 
   <h2>Arkadaşlar ve sohbet</h2>
-  <p>Arkadaş ekleyebilmen, kimin ne oynadığını görebilmen ve yazışabilmen için şu bilgiler Google'ın <b>Firebase</b> hizmetinde (Google Cloud, Belçika veri merkezi) SaveHarbor'a ait bir veritabanında tutulur. Bağlantı şifrelidir (HTTPS).</p>
+  <p>Google ile giriş yaptığında arkadaşlık özellikleri kendiliğinden açılır. Bunun için şu bilgiler Google'ın <b>Firebase</b> hizmetinde (Google Cloud, Belçika veri merkezi) SaveHarbor'a ait bir veritabanında tutulur. Bağlantı şifrelidir (HTTPS).</p>
   <ul>
-    <li><b>Görünen adın ve profil fotoğrafının adresi</b> (Google hesabından) ve sana özel <b>arkadaş kodun</b> (ör. SH-7K2QMX).</li>
-    <li><b>E-posta adresinin özeti</b>: Seni e-postanla bulabilsinler diye e-postan değil, ondan geri döndürülemeyen bir özet (SHA-256) saklanır. E-posta adresin kimseye gösterilmez. Ayarlar → Arkadaşlar'dan "E-postamla bulunabileyim" kapatılırsa bu özet silinir.</li>
-    <li><b>Arkadaş listen</b>, gelen/giden arkadaşlık isteklerin ve engellediğin kişiler.</li>
-    <li><b>Durumun</b>: çevrimiçi olup olmadığın, o an oynadığın oyunun adı ve ne zamandan beri oynadığın. Bunu sadece arkadaşların görür. Görünmez modda arkadaşlarına sadece "çevrimdışı" gösterilir.</li>
-    <li><b>Sohbet mesajların</b> ve grup sohbetlerinin adları ile üyeleri.</li>
+    <li><b>Firebase hesabı:</b> Giriş, Google hesabınla Firebase Authentication üzerinden yapılır. Firebase bunun için bir hesap kaydı tutar: Google hesap kimliğin, e-posta adresin, adın ve profil fotoğrafının adresi.</li>
+    <li><b>Profilin:</b> görünen adın, profil fotoğrafının adresi ve sana özel <b>arkadaş kodun</b> (ör. SH-7K2QMX). Bunları seni kodunla ya da e-postanla arayan ya da senden arkadaşlık isteği alan diğer SaveHarbor kullanıcıları görebilir. Liste hâlinde dökülemez.</li>
+    <li><b>E-posta adresin (arama kaydı):</b> Seni e-postanla bulabilsinler diye e-posta adresin, sadece senin hesabına işaret eden bir arama kaydı olarak saklanır. Bu kayıt listelenemez; yalnızca e-posta adresini zaten bilen biri seni bulabilir ve adresin kimseye gösterilmez. Kaydı sadece o e-postanın sahibi (sen) oluşturabilir. Ayarlar → Arkadaşlar'dan "E-postamla bulunabileyim" kapatılırsa kayıt silinir.</li>
+    <li><b>Arkadaş listen</b>, gelen/giden arkadaşlık isteklerin ve engellediğin kişiler. Bunları sadece sen görürsün.</li>
+    <li><b>Durumun:</b> çevrimiçi olup olmadığın, o an oynadığın oyunun adı ve ne zamandan beri oynadığın. Bunu sadece arkadaşların görür. Görünmez modda arkadaşlarına sadece "çevrimdışı" gösterilir ve son görülme zamanın gizlenir.</li>
+    <li><b>Sohbet mesajların</b> ve grup sohbetlerinin adları ile üyeleri. Mesajları sadece o sohbetin üyeleri okuyabilir.</li>
   </ul>
-  <p>Veritabanının güvenlik kuralları şunu sağlar: herkes sadece kendi arkadaş listesini ve sohbetlerini okuyabilir. Sadece arkadaşlar birbirine yazabilir. Grup mesajlarını sadece grubun üyeleri görür. Veritabanı SaveHarbor geliştiricisinin Google hesabındadır; geliştirici teknik olarak bu verilere erişebilir, ama bakım ya da kötüye kullanım şikâyeti dışında içeriklere bakmaz ve bunları hiçbir şekilde kullanmaz, paylaşmaz. Bu özellikleri kullanmak istemezsen Google ile giriş yapmadan SaveHarbor'u kullanmaya devam edebilirsin.</p>
+  <p>Veritabanının güvenlik kuralları şunu sağlar: herkes sadece kendi arkadaş listesini ve sohbetlerini okuyabilir. Sadece arkadaşlar birbirine yazabilir. Engellediğin kişi sana istek gönderemez. Grup mesajlarını sadece grubun üyeleri görür.</p>
+  <p>Veritabanı SaveHarbor geliştiricisinin Google hesabındadır. Geliştirici teknik olarak bu verilere erişebilir, ama bakım ya da kötüye kullanım şikâyeti dışında içeriklere bakmaz; bunları hiçbir şekilde kullanmaz, paylaşmaz. Bilgiler, sen silene ya da silinmesini isteyene kadar saklanır (aşağıdaki "Verilerini silme").</p>
 
   <h2>Paylaşım</h2>
   <p>SaveHarbor, yukarıda anlatılan arkadaşlık ve sohbet verileri dışında <b>hiçbir veriyi geliştiriciye göndermez; reklam şirketlerine ya da başka üçüncü kişilere hiçbir veriyi satmaz, aktarmaz.</b> Reklam, analiz ya da takip aracı kullanılmaz. Google hesabından gelen bilgiler yapay zekâ modellerini eğitmek için kullanılmaz.</p>
   <p>SaveHarbor'un Google API'lerinden aldığı bilgileri kullanması ve başka bir yere aktarması, sınırlı kullanım (Limited Use) şartları dahil <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Hizmetleri Kullanıcı Verileri Politikası</a>'na uygundur.</p>
 
   <h2>Uygulamanın bağlandığı diğer hizmetler</h2>
-  <p>Hesap bilgisi gerektirmeyen, herkese açık şu kaynaklardan bilgi çekilir:</p>
+  <p>Hesap bilgisi gerektirmeyen, herkese açık şu kaynaklara bağlanılır. Bunlara hesabınla ilgili hiçbir bilgi gönderilmez (Steam'e sadece oyun adı gider); her internet bağlantısında olduğu gibi IP adresin bu hizmetlere görünür.</p>
   <ul>
     <li><b>Steam mağazası</b> (store.steampowered.com, steamstatic.com): oyun kapakları, açıklamaları ve türleri. Bunun için oyunun adı Steam'in herkese açık mağaza aramasına gönderilir. Ayarlar'dan kapatılabilir.</li>
-    <li><b>Ludusavi topluluk veritabanı</b> (GitHub): oyunların save dosyalarını nerede tuttuğunun listesi.</li>
+    <li><b>Ludusavi topluluk veritabanı</b> (GitHub): oyunların save dosyalarını nerede tuttuğunun listesi. Haftada bir indirilir.</li>
+    <li><b>GitHub Releases</b> (github.com/mehmetonurlu/saveharbor): güncelleme kontrolü ve yeni sürümün indirilmesi. Bunun için GitHub'a sadece kurulu SaveHarbor sürüm numarası (tarayıcı kimliği olarak) gider.</li>
   </ul>
 
   <h2>Verilerini silme</h2>
   <ul>
-    <li><b>Çıkış yap:</b> SaveHarbor'da Ayarlar ya da Profil sayfasından çıkış yaptığında Google oturum anahtarı silinir ve Google tarafında da iptal edilir.</li>
+    <li><b>Çıkış yap:</b> SaveHarbor'da Ayarlar ya da Profil sayfasından çıkış yaptığında Google oturum anahtarı bilgisayarından silinir ve Google tarafında da iptal edilir.</li>
     <li><b>Erişimi kaldır:</b> Dilediğin zaman <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> adresinden SaveHarbor'un erişimini kaldırabilirsin.</li>
     <li><b>Bulut yedekleri:</b> Drive'ındaki "SaveHarbor-Don't Delete" klasörünü silmen yeterli.</li>
-    <li><b>Arkadaş ve sohbet verileri:</b> Arkadaşlıktan çıkarma, engelleme, sohbeti listeden kaldırma ve grubu silme uygulamanın içinden yapılabilir. Hesabınla ilgili bütün sosyal verilerin silinmesini istersen aşağıdaki adrese yaz; 30 gün içinde silinir.</li>
+    <li><b>Arkadaş ve sohbet verileri:</b> Arkadaşlıktan çıkarma, engelleme, sohbeti listeden kaldırma ve grubu silme uygulamanın içinden yapılabilir. Firebase hesabın ve hesabınla ilgili bütün sosyal verilerin (profil, arkadaş kodu, e-posta kaydı, mesajlar) silinmesini istersen aşağıdaki adrese yaz; 30 gün içinde silinir.</li>
     <li><b>Bilgisayardaki veriler:</b> SaveHarbor'u Windows Ayarlar → Uygulamalar'dan kaldır ve %APPDATA%\SaveHarbor klasörünü sil.</li>
   </ul>
 
@@ -77,25 +85,51 @@
   <section class="en" id="en">
     <div class="kicker">English</div>
     <h1 style="font-size:40px">Privacy Policy</h1>
-    <p class="meta">Last updated: December 3, 2026</p>
-    <p>SaveHarbor is a Windows game library app. <b>Your game list, play time and save files stay on your computer and in your own Google Drive.</b> Only the data needed for friends and chat (listed below) is stored in a shared database.</p>
+    <p class="meta">Last updated: December 4, 2026</p>
+    <p>SaveHarbor is a free Windows game library app. <b>Your game list, play time and save files stay on your computer and in your own Google Drive.</b> When you sign in with Google, only the data needed for friends and chat (listed below) is stored in SaveHarbor's Firebase database. SaveHarbor has no servers of its own and never sells any data.</p>
+    <h3>Without signing in</h3>
+    <p>You can use SaveHarbor without signing in: games are found, play time is tracked and saves are backed up on your PC. In that case no account or personal information leaves your computer; the app only contacts the public services listed under "Other services". Drive backups and friends/chat are enabled by signing in with Google.</p>
     <h3>Google user data we access</h3>
     <ul>
-      <li><b>Basic profile</b> (openid, email, profile): your name, email address and profile picture, used only to show your profile inside the app and to identify the connected account.</li>
-      <li><b>Google Drive, app-created files only</b> (drive.file): SaveHarbor creates a folder named "SaveHarbor-Don't Delete" and uploads/downloads your game save backups (zip files) there. It cannot see, read or modify any other file in your Drive.</li>
+      <li><b>Basic profile</b> (openid, email, profile): your name, email address and profile picture, used to show your profile inside the app, to identify the connected account, and for the friends features described below.</li>
+      <li><b>Google Drive, app-created files only</b> (drive.file): SaveHarbor creates a folder named "SaveHarbor-Don't Delete", uploads your game save backups (zip files) there and downloads them when you ask. It cannot see, read or modify any other file in your Drive.</li>
     </ul>
-    <h3>Storage</h3>
-    <p>Your game list, play time, settings and local backups are stored on your PC in %APPDATA%\SaveHarbor. The Google sign-in token is stored there encrypted with Windows DPAPI. Each backup uploaded to your Drive contains your save files plus a small info file (game name, backup date, computer name).</p>
+    <h3>Stored on your computer</h3>
+    <p>Your game list, play time, settings, local backups and game covers are stored in %APPDATA%\SaveHarbor, together with a copy of your profile picture. The Google sign-in token is stored there encrypted with Windows DPAPI. To detect which game you are playing, SaveHarbor looks at the names and locations of running programs (and, for Java games such as Minecraft, their launch command). This is used only on your computer and is never sent anywhere; the only thing shared is the game name your friends see.</p>
+    <h3>Uploaded to your Google Drive</h3>
+    <p>Only your game save files (as zip) plus a small info file in each backup: game name, backup date and the name of the computer that made it, so you can tell backups from different PCs apart. Only you (and anyone you share your Drive with) can see these files; the developer cannot.</p>
     <h3>Friends and chat</h3>
-    <p>To let you add friends, see what they play and chat, SaveHarbor stores the following in its Google <b>Firebase</b> Realtime Database (Google Cloud, Belgium), over encrypted connections: your display name and profile picture URL, your friend code, a one-way SHA-256 hash of your email address (only if "Let people find me by email" is on; your email itself is never shown), your friend list, friend requests and blocked users, your status (online, the name of the game you are playing and since when; visible only to friends, hidden in invisible mode), and your chat messages and group chats. Security rules ensure that users can only read their own friend list and conversations, and only friends can message each other. The database belongs to the developer's Google account; the developer can technically access it but does not look at or use the contents except for maintenance or abuse reports, and never shares them. You can use SaveHarbor without signing in if you do not want these features. To have all of your social data deleted, email us; it will be deleted within 30 days.</p>
+    <p>Signing in with Google turns on the friends features. SaveHarbor then stores the following in its Google <b>Firebase</b> database (Google Cloud, Belgium), over encrypted connections:</p>
+    <ul>
+      <li><b>Firebase account:</b> sign-in uses Firebase Authentication with your Google account, which keeps an account record (Google account ID, email address, name and profile picture URL).</li>
+      <li><b>Your profile:</b> display name, profile picture URL and your friend code. Other signed-in SaveHarbor users can see these when they look you up by code or email, or when you send them a friend request. Profiles cannot be listed.</li>
+      <li><b>Your email address as a lookup entry</b> pointing to your account, only if "Let people find me by email" is on. It cannot be listed, only someone who already knows your address can find you, it is never shown to anyone, and only you can create it.</li>
+      <li><b>Your friend list</b>, friend requests and blocked users, visible only to you.</li>
+      <li><b>Your status:</b> online, the name of the game you are playing and since when. Visible only to friends; in invisible mode friends only see "offline" and your last-seen time is hidden.</li>
+      <li><b>Your chat messages</b> and group chats (name and members), readable only by members of that chat.</li>
+    </ul>
+    <p>Security rules ensure that users can only read their own friend list and conversations, only friends can message each other, and blocked users cannot send you requests. The database belongs to the developer's Google account; the developer can technically access it but does not look at or use the contents except for maintenance or abuse reports, and never shares them. Data is kept until you delete it or ask for it to be deleted.</p>
     <h3>Sharing</h3>
     <p>Apart from the friends and chat data described above, SaveHarbor does <b>not</b> send any data to the developer, and it never sells or transfers data to third parties. No ads, analytics or tracking. Google user data is not used to train AI models. SaveHarbor's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
     <h3>Other services</h3>
-    <p>The app fetches public, account-free information from the Steam store (game covers and descriptions; the game name is sent to Steam's public store search, can be turned off in Settings) and from the Ludusavi community manifest on GitHub (save file locations).</p>
+    <p>The app contacts these public, account-free services. No account information is sent to them (Steam only receives game names); as with any internet connection, they can see your IP address.</p>
+    <ul>
+      <li><b>Steam store</b>: game covers and descriptions; the game name is sent to Steam's public store search. Can be turned off in Settings.</li>
+      <li><b>Ludusavi community manifest</b> on GitHub: save file locations, downloaded weekly.</li>
+      <li><b>GitHub Releases</b> (github.com/mehmetonurlu/saveharbor): update checks and downloads; only the installed SaveHarbor version number is sent (as the user agent).</li>
+    </ul>
     <h3>Deleting your data</h3>
-    <p>Sign out in SaveHarbor to delete and revoke the token, remove access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>, delete the "SaveHarbor-Don't Delete" folder in Drive, and uninstall the app and delete %APPDATA%\SaveHarbor.</p>
-    <h3>Contact</h3>
-    <p><a href="mailto:seffiiim@gmail.com">seffiiim@gmail.com</a> · Developer: Mehmet Onurlu</p>
+    <ul>
+      <li>Sign out in SaveHarbor to delete the token from your PC and revoke it at Google.</li>
+      <li>Remove access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+      <li>Delete the "SaveHarbor-Don't Delete" folder in your Drive to remove cloud backups.</li>
+      <li>Unfriend, block, remove chats and delete groups inside the app. To have your Firebase account and all of your social data (profile, friend code, email entry, messages) deleted, email us; it will be deleted within 30 days.</li>
+      <li>Uninstall the app and delete %APPDATA%\SaveHarbor to remove local data.</li>
+    </ul>
+    <h3>Children</h3>
+    <p>SaveHarbor does not knowingly collect personal information from children. Use of a Google account is subject to Google's own age requirements.</p>
+    <h3>Changes and contact</h3>
+    <p>If this policy changes, the current version is published on this page. <a href="mailto:seffiiim@gmail.com">seffiiim@gmail.com</a> · Developer: Mehmet Onurlu</p>
   </section>
 </main>
 <footer>SaveHarbor · Mehmet Onurlu tarafından Claude ile yapıldı<br><a href="./">Ana sayfa</a><a href="kosullar.html">Kullanım Koşulları</a></footer>
