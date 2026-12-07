@@ -170,6 +170,7 @@ var tr = map[string]string{
 	"Scan finished: %d new games found.":         "Tarama bitti: %d yeni oyun bulundu.",
 	"Scan finished: %d games on your PC aren't in your library. Add the ones you want with \"Add game\".": "Tarama bitti: bilgisayarındaki %d oyun kütüphanende değil. İstediklerini \"Oyun ekle\" ile ekleyebilirsin.",
 	"%d games were added to the library.":   "%d oyun kütüphaneye eklendi.",
+	"Unknown library setting.":              "Bilinmeyen kütüphane ayarı.",
 	"Scan for games":                        "Oyunları tara",
 	"Select folder":                         "Klasörü seç",
 	"Setup is still running. Close anyway?": "Kurulum sürüyor. Yine de kapatılsın mı?",

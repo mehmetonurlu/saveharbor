@@ -79,9 +79,12 @@ FOUND = [dict(id="f1", name="Baldur's Gate 3", store="steam", dir="D:\\SteamLibr
          dict(id="f2", name="Hades II", store="epic", dir="C:\\Program Files\\Epic Games\\Hades2"),
          dict(id="f3", name="Disco Elysium", store="gog", dir="C:\\GOG Games\\Disco Elysium"),
          dict(id="f4", name="Hollow Knight", store="", dir="D:\\Oyunlar\\Hollow Knight"),
-         dict(id="f5", name="Forza Horizon 5", store="xbox", dir="C:\\XboxGames\\Forza Horizon 5\\Content")] if "manual" in sys.argv else []
-if "manual" in sys.argv:
-    STATE["settings"]["libraryMode"] = "manual"
+         dict(id="f5", name="Forza Horizon 5", store="xbox", dir="C:\\XboxGames\\Forza Horizon 5\\Content"),
+         # 0.9.5: a game set aside when the library was started over keeps its record
+         dict(id="f6", name="Counter-Strike 2", store="steam", dir="D:\\SteamLibrary\\steamapps\\common\\Counter-Strike Global Offensive", playSeconds=410 * 3600, saves=False),
+         dict(id="f7", name="Battlefield 1", store="ea", dir="C:\\Program Files\\EA Games\\Battlefield 1", playSeconds=52 * 3600 + 1200, saves=True)] if "manual" in sys.argv or "ask" in sys.argv else []
+# "ask": the library was never set up (updated from before 0.9.5), so the app asks once
+STATE["settings"]["libraryMode"] = "manual" if "manual" in sys.argv else "" if "ask" in sys.argv else "auto"
 if "empty" in sys.argv:
     STATE["games"] = []
 STATE["found"] = len(FOUND)
@@ -292,6 +295,11 @@ class H(BaseHTTPRequestHandler):
         self.send(404, {"error": "yok"})
 
     def do_POST(self):
+        if self.path == "/api/library-mode":
+            n = int(self.headers.get("Content-Length") or 0)
+            b = json.loads(self.rfile.read(n) or b"{}")
+            STATE["settings"]["libraryMode"] = b.get("mode", "")
+            return self.send(200, dict(shelved=8 if b.get("reset") else 0))
         if self.path == "/api/update/check":
             return self.send(200, UPD)
         if self.path == "/api/update/install":

@@ -53,8 +53,8 @@ p.sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
 .chk input:checked + .bx::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px,-1px); }
 .chk b { display: block; font-weight: 600; }
 .chk small { display: block; color: var(--dim); font-size: 12.3px; margin-top: 2px; }
-.libopts { display: grid; gap: 12px; margin-top: 4px; }
-.opt { position: relative; display: flex; gap: 16px; align-items: flex-start; padding: 16px 18px; border: 1px solid var(--line); background: rgba(20,20,24,.7); cursor: pointer; transition: border-color .15s, background .15s;
+.libopts { display: grid; gap: 10px; margin-top: 0; }
+.opt { position: relative; display: flex; gap: 16px; align-items: flex-start; padding: 13px 18px; border: 1px solid var(--line); background: rgba(20,20,24,.7); cursor: pointer; transition: border-color .15s, background .15s;
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
 .opt:hover { border-color: var(--line2); }
 .opt input { display: none; }
@@ -65,9 +65,11 @@ p.sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
 .opt svg { width: 26px; height: 26px; fill: var(--muted); flex: none; margin-top: 0; }
 .opt:has(input:checked) svg { fill: var(--red2); }
 .opt b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 3px; }
-.opt span.d { display: block; color: var(--muted); font-size: 12.8px; line-height: 1.5; }
+.opt span.d { display: block; color: var(--muted); font-size: 12.8px; line-height: 1.45; }
 .opt .rec { display: inline-block; margin-left: 10px; padding: 2px 8px; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; font-stretch: 75%; color: #fff; background: var(--red); vertical-align: 2px; font-weight: 600; }
-.libnote { margin-top: 14px; color: var(--dim); font-size: 12.5px; }
+.libnote { margin-top: 10px; color: var(--dim); font-size: 12.5px; }
+.opt span.d.up { display: none; margin-top: 5px; color: var(--text); }
+.opt:has(input:checked) span.d.up.on { display: block; }
 .prog { margin-top: 10px; }
 .bar { height: 6px; background: var(--line); position: relative; overflow: hidden; }
 .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--red), var(--red2)); transition: width .3s ease; box-shadow: 0 0 14px rgba(228,32,42,.6); }
@@ -130,7 +132,7 @@ button:disabled { opacity: .4; pointer-events: none; }
       <div class="f"><svg viewBox="0 0 24 24"><path d="M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM1 20c0-3.3 3.1-6 7-6s7 2.7 7 6v1H1zm15.5-5.9c3.6.2 6.5 2.6 6.5 5.6V21h-6v-1c0-2.2-.9-4.2-2.4-5.6.6-.2 1.2-.3 1.9-.3z"/></svg><div><b data-l>Play Together</b><span data-l>Play LAN games with a friend as if you were on the same network.</span></div></div>
       <div class="f"><svg viewBox="0 0 24 24"><path d="M19 18H7a5 5 0 0 1-.9-9.9A6 6 0 0 1 17.6 9 4.5 4.5 0 0 1 19 18z"/></svg><div><b data-l>Google Drive cloud saves</b><span data-l>Uploads your save to your Drive when a game closes, and brings it back even years later.</span></div></div>
     </div>
-    <div class="foot"><button class="ghost" onclick="finishSetup(false)" data-l>Cancel</button><button onclick="go(firstAfterWelcome())" data-l>Next</button></div>
+    <div class="foot"><button class="ghost" onclick="finishSetup(false)" data-l>Cancel</button><button onclick="go(1)" data-l>Next</button></div>
   </section>
 
   <section class="page" data-p="1">
@@ -139,7 +141,7 @@ button:disabled { opacity: .4; pointer-events: none; }
     <p class="sub" data-l>SaveHarbor finds the games on your PC either way. You decide whether they go straight into your library.</p>
     <div class="libopts">
       <label class="opt"><input type="radio" name="lib" value="auto"><span class="rd"></span><svg viewBox="0 0 24 24"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg><div><b data-l>Add all games to my library automatically</b><span class="d" data-l>Every game found on your PC goes straight into your library, and games you install later are added as they're found.</span></div></label>
-      <label class="opt"><input type="radio" name="lib" value="manual" checked><span class="rd"></span><svg viewBox="0 0 24 24"><path d="M4 4h10v2H4zM4 9h10v2H4zM4 14h6v2H4zM17 13h2v4h4v2h-4v4h-2v-4h-4v-2h4z"/></svg><div><b><span data-l>I'll build my library myself</span><span class="rec" data-l>Recommended</span></b><span class="d" data-l>Found games wait in a list and you add only the ones you want. Nothing lands in your library on its own.</span></div></label>
+      <label class="opt"><input type="radio" name="lib" value="manual" checked><span class="rd"></span><svg viewBox="0 0 24 24"><path d="M4 4h10v2H4zM4 9h10v2H4zM4 14h6v2H4zM17 13h2v4h4v2h-4v4h-2v-4h-4v-2h4z"/></svg><div><b><span data-l>I'll build my library myself</span><span class="rec" data-l>Recommended</span></b><span class="d" data-l>Found games wait in a list and you add only the ones you want. Nothing lands in your library on its own.</span><span class="d up" id="libReset" data-l>Your current games move to that list with their play time and save backups, so you can pick them again. Favorites and games you added yourself stay.</span></div></label>
     </div>
     <div class="libnote" data-l>You can change this later in Settings → Game folders.</div>
     <div class="foot"><button class="ghost" onclick="go(0)" data-l>Back</button><button onclick="go(2)" data-l>Next</button></div>
@@ -154,7 +156,7 @@ button:disabled { opacity: .4; pointer-events: none; }
     <label class="chk"><input type="checkbox" id="oDesk" checked><span class="bx"></span><div><b data-l>Create a desktop shortcut</b></div></label>
     <label class="chk"><input type="checkbox" id="oAuto" checked><span class="bx"></span><div><b data-l>Start in the background when Windows starts</b><small data-l>Runs quietly in the system tray so it never misses your play time or saves. You can turn this off later in Settings.</small></div></label>
     <label class="chk" id="netRow"><input type="checkbox" id="oNet" checked><span class="bx"></span><div><b id="netT" data-l>Install the Play Together component</b><small id="netS" data-l>A small Windows service for playing with friends over a virtual LAN. Windows asks for permission once while it installs (a yellow window saying "unknown publisher" is normal). It isn't asked again for updates.</small></div></label>
-    <div class="foot"><button class="ghost" onclick="go(info && info.existing ? 0 : 1)" data-l>Back</button><button class="wide" id="bInstall" onclick="startInstall()" data-l>Install</button></div>
+    <div class="foot"><button class="ghost" onclick="go(1)" data-l>Back</button><button class="wide" id="bInstall" onclick="startInstall()" data-l>Install</button></div>
   </section>
 
   <section class="page" data-p="3">
@@ -238,6 +240,7 @@ button:disabled { opacity: .4; pointer-events: none; }
 "I'll build my library myself": "Kütüphanemi ben oluşturacağım",
 "Recommended": "Önerilen",
 "Found games wait in a list and you add only the ones you want. Nothing lands in your library on its own.": "Bulunan oyunlar bir listede bekler, sen sadece istediklerini eklersin. Kütüphanene kendiliğinden hiçbir şey girmez.",
+"Your current games move to that list with their play time and save backups, so you can pick them again. Favorites and games you added yourself stay.": "Şu anki oyunların oynama süreleri ve save yedekleriyle o listeye geçer, istediklerini yeniden seçersin. Favorilerin ve elle eklediğin oyunlar yerinde kalır.",
 "You can change this later in Settings → Game folders.": "Bunu sonradan Ayarlar → Oyun klasörleri bölümünden değiştirebilirsin.",
 "Open it from the Start menu or the desktop icon. On first launch it scans your PC and lists the games it finds; you choose which ones go in your library.": "Başlat menüsünden ya da masaüstündeki simgeden açabilirsin. İlk açılışta bilgisayarını tarayıp bulduğu oyunları listeler; hangilerinin kütüphanene gireceğini sen seçersin.",
 "Options": "Ayarlar",
@@ -258,8 +261,8 @@ button:disabled { opacity: .4; pointer-events: none; }
     if (info) fillInfo();
   }
   function setLang(l) { lang = l === 'tr' ? 'tr' : 'en'; applyLang(); window.setLanguage(lang); }
-  // The library choice is for new installs; an update keeps the library and its setting as they are.
-  const firstAfterWelcome = () => (info && info.existing ? 2 : 1);
+  // The library choice is asked on new installs and on updates (0.9.5). On an update the current setting
+  // is picked; a library that was never set up by hand gets the recommended choice, which starts it over.
   const libChoice = () => { const r = document.querySelector('input[name="lib"]:checked'); return r ? r.value : 'manual'; };
   function go(n) {
     document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', +p.dataset.p === n));
@@ -275,8 +278,6 @@ button:disabled { opacity: .4; pointer-events: none; }
       $('netS').textContent = tx("Installed version v{0}. Windows asks for permission once to update it.", info.netVer);
     }
     if (info.existing) {
-      $('stLib').style.display = 'none';
-      document.querySelectorAll('.st').forEach((s, i, all) => { const vis = [...all].filter((x) => x.style.display !== 'none'); const k = vis.indexOf(s); if (k >= 0) s.querySelector('i').textContent = k + 1; });
       $('kick').textContent = tx("v{0} installed", info.existing);
       $('wTitle').innerHTML = tx("SaveHarbor<br>will be updated");
       $('wSub').textContent = tx("It's already installed on your PC. Your play times, settings, save backups and Google connection are kept.");
@@ -287,6 +288,9 @@ button:disabled { opacity: .4; pointer-events: none; }
   async function init() {
     info = await window.setupInfo();
     dir = info.dir;
+    if (info.libraryMode === 'auto') document.querySelector('input[name="lib"][value="auto"]').checked = true;
+    // Picking "manual" over a library that filled up on its own starts it over: say so.
+    if (info.libraryMode !== 'manual' && info.libraryGames > 0) $('libReset').classList.add('on');
     $('dir').textContent = dir;
     lang = info.lang === 'tr' ? 'tr' : 'en';
     applyLang();
@@ -298,7 +302,7 @@ button:disabled { opacity: .4; pointer-events: none; }
   function startInstall() {
     $('bInstall').disabled = true;
     go(3);
-    const library = info && info.existing ? '' : libChoice();
+    const library = libChoice();
     if (library === 'manual') { $('dSub').dataset.en = "Open it from the Start menu or the desktop icon. On first launch it scans your PC and lists the games it finds; you choose which ones go in your library."; applyLang(); }
     window.install({ dir, desktop: $('oDesk').checked, autostart: $('oAuto').checked, net: $('oNet').checked, lang, library });
   }

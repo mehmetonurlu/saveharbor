@@ -38,7 +38,7 @@ import (
 )
 
 const (
-	version      = "0.9.4"
+	version      = "0.9.5"
 	iconID       = 1
 	uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\SaveHarbor`
 )
@@ -152,8 +152,10 @@ func main() {
 		i18n.Set(lang)
 		// The window was created with the pre-window language (Windows' on a first install); match the page.
 		go w.Dispatch(func() { w.SetTitle(i18n.T("SaveHarbor Setup")) })
+		libMode, libGames := currentLibrary()
 		return map[string]any{"version": version, "dir": defaultDir(), "existing": existing,
-			"net": netAction(), "netVer": netServiceVersion(), "lang": lang}
+			"net": netAction(), "netVer": netServiceVersion(), "lang": lang,
+			"libraryMode": libMode, "libraryGames": libGames}
 	})
 	w.Bind("setLanguage", func(l string) {
 		i18n.Set(l)
@@ -386,7 +388,27 @@ func saveLanguage(l string) {
 	_ = os.WriteFile(filepath.Join(d, "language.txt"), []byte(l), 0o644)
 }
 
-// saveLibraryMode hands the wizard's library choice to SaveHarbor, which reads it on its next start (0.9.3).
+// currentLibrary reads how SaveHarbor on this PC builds its library and how many games are in it,
+// so an update can offer the choice again with the current setting picked (0.9.5).
+func currentLibrary() (mode string, games int) {
+	b, err := os.ReadFile(filepath.Join(os.Getenv("APPDATA"), "SaveHarbor", "data.json"))
+	if err != nil {
+		return "", 0
+	}
+	var d struct {
+		Settings struct {
+			LibraryMode string `json:"libraryMode"`
+		} `json:"settings"`
+		Games map[string]json.RawMessage `json:"games"`
+	}
+	if json.Unmarshal(b, &d) != nil {
+		return "", 0
+	}
+	return d.Settings.LibraryMode, len(d.Games)
+}
+
+// saveLibraryMode hands the wizard's library choice to SaveHarbor, which reads it on its next start.
+// New installs and updates both ask (0.9.5); picking "manual" over an automatic library starts it over.
 func saveLibraryMode(m string) {
 	if m != "auto" && m != "manual" {
 		return

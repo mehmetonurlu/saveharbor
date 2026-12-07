@@ -30,7 +30,7 @@ import (
 	"saveharbor/internal/winx"
 )
 
-const AppVersion = "0.9.4"
+const AppVersion = "0.9.5"
 
 // Settings kullanıcı ayarları.
 type Settings struct {
@@ -66,9 +66,10 @@ type Settings struct {
 	CrashAuto bool              `json:"crashAuto,omitempty"` // çökme raporu sormadan gönderilsin
 	CrashSeen string            `json:"crashSeen,omitempty"` // işlenmiş son çökme kaydı (dosya adı)
 
-	// 0.9.3: kütüphane nasıl oluşsun? "" ya da "auto": bulunan her oyun kendiliğinden eklenir (eski davranış);
-	// "manual": bulunan oyunlar "Bilgisayarında bulunanlar" listesinde bekler, kullanıcı seçtiklerini ekler.
-	// Kurulum sihirbazında seçilir (library-mode.txt), Ayarlar → Oyun klasörleri'nden değiştirilir.
+	// 0.9.3: kütüphane nasıl oluşsun? "auto": bulunan her oyun kendiliğinden eklenir; "manual": bulunan
+	// oyunlar "Oyun ekle" listesinde bekler, kullanıcı seçtiklerini ekler. "": hiç seçilmedi (0.9.5'ten
+	// önceki kurulumlar): uygulama bir kez sorar, o zamana kadar otomatik gibi davranır.
+	// Kurulum sihirbazında (yeni kurulum ve güncelleme), ilk açılışta ya da Ayarlar → Oyun klasörleri'nden seçilir.
 	LibraryMode string `json:"libraryMode,omitempty"`
 }
 
@@ -213,8 +214,11 @@ type dataFile struct {
 	// 0.9.2: kütüphaneden kaldırılan oyunların kaydı (oynama süresi, save klasörleri, favori…).
 	// "Geri getir" denince oyun bu kayıtla döner; anahtar: removedKey(klasör).
 	RemovedGames map[string]*Game `json:"removedGames,omitempty"`
-	Profile      *UserProfile     `json:"profile,omitempty"`
-	Social       SocialData       `json:"social"`
+	// 0.9.5: "Kütüphanemi ben oluşturacağım" seçilince kenara alınan oyunlar (anahtar: oyun kimliği).
+	// "Oyun ekle" listesinde bekler; eklenince oynama süresi, save'leri ve yedekleriyle aynen döner.
+	Shelved map[string]*Game `json:"shelved,omitempty"`
+	Profile *UserProfile     `json:"profile,omitempty"`
+	Social  SocialData       `json:"social"`
 }
 
 // Event arayüze giden bildirim.
@@ -709,20 +713,6 @@ func (a *App) initLanguage() {
 		a.dirty = true
 	}
 	i18n.Set(s.Language)
-}
-
-// initLibraryMode applies the library choice made in the setup wizard (library-mode.txt, 0.9.3).
-// Without that file the saved setting stays; installs from before 0.9.3 keep adding games automatically.
-func (a *App) initLibraryMode() {
-	b, err := os.ReadFile(a.path("library-mode.txt"))
-	if err != nil {
-		return
-	}
-	if m := strings.TrimSpace(string(b)); m == "auto" || m == "manual" {
-		a.data.Settings.LibraryMode = m
-		a.dirty = true
-	}
-	os.Remove(a.path("library-mode.txt"))
 }
 
 // pageURL is the window's address; it carries the language so the UI starts in it.

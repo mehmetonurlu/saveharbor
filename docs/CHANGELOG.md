@@ -3,6 +3,11 @@
 [← Back to the README](../README.md)
 
 
+**0.9.5** — The library choice reaches everyone
+- **Asked on updates too:** 0.9.3 asked how the library should be built only on new installs, so most people (who update in the app or run setup over an existing install) never saw it and their library kept filling up with every program found. The setup wizard now shows the Library step on updates as well, with the current setting picked (the recommended "I'll build my library myself" when it was never chosen), and a SaveHarbor that updated itself asks once on its next start.
+- **Start your library over:** picking "I'll build my library myself" over a library that filled up on its own moves its games to the **Add game** list instead of deleting them. Each keeps its play time, save folders, backups and Drive folder, and comes back exactly as it was when ticked. Favorites, games added by hand and a game that's running stay in the library. The list shows each game's play time and whether its saves are backed up.
+- **Settings → Game folders:** switching to "I'll build my library myself" asks whether to keep the current games or move them to the list, **Pick my games again** starts over any time, and switching to automatic brings every game back.
+
 **0.9.4** — Security fixes
 - **Play Together no longer exposes Windows services:** packets that come through the tunnel to file sharing (SMB 445/139), RPC (135), Remote Desktop (3389), WinRM, NetBIOS, LLMNR/mDNS, SSDP and WS-Discovery are dropped before they reach Windows. The virtual adapter stays a "Private" network so games' firewall permissions keep working, but a friend in a session can no longer reach your shared folders or Remote Desktop.
 - **The relay never sees your sign-in in the clear:** the Firebase sign-in token used to get a relay ticket used to travel as plain UDP, so someone on the same Wi-Fi (or a fake DNS answer) could catch it and use your account for an hour. It's now encrypted with the relay's public key (X25519 + ChaCha20-Poly1305), and the ticket comes back encrypted too. The key is published in `cfg/net/relays/N/k`; a relay without a key isn't used, and an older network service (0.9.3 and before) is never given the token. Relay setup: `cmd/relay/SETUP.txt` (new `-genkey`, `-key-file`).

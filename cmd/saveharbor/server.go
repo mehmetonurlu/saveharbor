@@ -11,6 +11,7 @@ import (
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
+	"errors"
 
 	"io"
 	"io/fs"
@@ -84,6 +85,7 @@ func (a *App) handler() http.Handler {
 	api("POST /api/add-game", a.hAddGame)
 	api("GET /api/found", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.foundGames()) })
 	api("POST /api/found/add", a.hFoundAdd)
+	api("POST /api/library-mode", a.hLibraryMode)
 	api("GET /api/games/{id}", a.hGame)
 	api("POST /api/games/{id}/play-check", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.playCheck(r.PathValue("id"))) })
 	api("POST /api/games/{id}/launch", a.hLaunch)
@@ -313,6 +315,23 @@ func (a *App) hFoundAdd(w http.ResponseWriter, r *http.Request) {
 		a.emit("success", "", i18n.Tf("%d games were added to the library.", len(added)))
 	}
 	writeJSON(w, map[string]any{"added": added})
+}
+
+// hLibraryMode sets how the library is built (Settings, the first-launch question; 0.9.5).
+// reset with "manual": the current games move to the "Add game" list so the user picks their library
+// from scratch (favorites and games added by hand stay).
+func (a *App) hLibraryMode(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Mode  string `json:"mode"`
+		Reset bool   `json:"reset"`
+	}
+	readBody(r, &b)
+	if b.Mode != "auto" && b.Mode != "manual" {
+		writeErr(w, errors.New(i18n.T("Unknown library setting.")))
+		return
+	}
+	n := a.setLibraryMode(b.Mode, b.Reset)
+	writeJSON(w, map[string]any{"shelved": n})
 }
 
 func (a *App) hGame(w http.ResponseWriter, r *http.Request) {
@@ -886,7 +905,7 @@ func (a *App) hModInstall(w http.ResponseWriter, r *http.Request) {
 func (a *App) hSettings(w http.ResponseWriter, r *http.Request) {
 	var b map[string]json.RawMessage
 	readBody(r, &b)
-	credsChanged, modeChanged, toAuto := false, false, false
+	credsChanged, modeChanged := false, false
 	a.mu.Lock()
 	s := &a.data.Settings
 	for k, raw := range b {
@@ -925,12 +944,6 @@ func (a *App) hSettings(w http.ResponseWriter, r *http.Request) {
 				s.Language = i18n.Normalize(l)
 				i18n.Set(s.Language)
 			}
-		case "libraryMode":
-			var m string
-			if json.Unmarshal(raw, &m) == nil && (m == "auto" || m == "manual") {
-				toAuto = m == "auto" && s.manualLibrary()
-				s.LibraryMode = m
-			}
 		case "updateMode":
 			var m string
 			if json.Unmarshal(raw, &m) == nil && (m == "auto" || m == "manual") {
@@ -966,9 +979,6 @@ func (a *App) hSettings(w http.ResponseWriter, r *http.Request) {
 	a.save()
 	if modeChanged {
 		go a.afterCheck() // otomatiğe geçildiyse bekleyen sürüm hemen insin
-	}
-	if toAuto {
-		go a.scan() // 0.9.3: otomatik kütüphaneye geçildi, bekleyen oyunlar eklensin
 	}
 	writeJSON(w, ok())
 }

@@ -21,7 +21,7 @@ import struct
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = (0, 9, 4, 0)
+VERSION = (0, 9, 5, 0)
 
 RED = (228, 32, 42, 255)
 DARK = (14, 14, 17, 255)
@@ -163,7 +163,7 @@ def version_info(desc, internal, original):
 
 MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
-  <assemblyIdentity type="win32" name="SaveHarbor.%s" version="0.9.4.0" processorArchitecture="amd64"/>
+  <assemblyIdentity type="win32" name="SaveHarbor.%s" version="0.9.5.0" processorArchitecture="amd64"/>
   <description>%s</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security>

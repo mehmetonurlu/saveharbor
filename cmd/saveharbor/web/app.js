@@ -684,14 +684,56 @@ function modsTab(g) {
 }
 
 // ---------------------------------------------------------------- ayarlar
+// ---------------------------------------------------------------- kütüphane seçimi (0.9.5)
+// Games that stay when the library is started over: favorites and games added by hand.
+const resettable = () => S.games.filter((g) => !g.favorite && g.source !== 'manual').length;
+
+// setLibrary saves the choice; with reset the current games move to the "Add game" list and the list opens.
+async function setLibrary(mode, reset) {
+  const r = await act(() => api('/api/library-mode', { mode, reset }));
+  if (!r) return false;
+  await loadState();
+  route();
+  if (mode === 'auto') toast(tx("Games found on your PC are being added to your library."), 'success');
+  else if (r.shelved) {
+    toast(txn(r.shelved, "{0} game moved to the Add game list. Tick the ones you want back.", "{0} games moved to the Add game list. Tick the ones you want back."), 'success');
+    await foundPicker();
+  } else toast(tx("New games will wait in \"Add game\" until you add them."), 'success');
+  return true;
+}
+
+// Asked once when the library was never set up (SaveHarbor updated itself from before 0.9.5).
+async function maybeLibraryChoice() {
+  if (!S.settings || S.settings.libraryMode) return;
+  const has = resettable() > 0;
+  let choice = 'manual';
+  const m = $('#modal');
+  const onChange = (e) => { if (e.target.name === 'libm') choice = e.target.value; };
+  const wait = modal(tx("How should your library be built?"), `<p>${tx("SaveHarbor finds the games on your PC either way. You decide whether they go straight into your library.")}</p>
+    <div class="libopts">
+      <label class="opt"><input type="radio" name="libm" value="auto"><span class="rd"></span><div><b>${tx("Add all games to my library automatically")}</b>
+        <span class="d">${tx("Every game found on your PC goes straight into your library, and games you install later are added as they're found.")}</span></div></label>
+      <label class="opt"><input type="radio" name="libm" value="manual" checked><span class="rd"></span><div><b>${tx("I'll build my library myself")}<span class="rec">${tx("Recommended")}</span></b>
+        <span class="d">${tx("Found games wait in a list and you add only the ones you want. Nothing lands in your library on its own.")}</span>
+        ${has ? `<span class="d up">${tx("Your current games move to that list with their play time and save backups, so you can pick them again. Favorites and games you added yourself stay.")}</span>` : ''}</div></label>
+    </div>
+    <p class="note">${tx("You can change this later in Settings → Game folders.")}</p>`, [{ label: tx("Continue"), value: true }], true);
+  m.addEventListener('change', onChange);
+  const ok = await wait;
+  m.removeEventListener('change', onChange);
+  if (!ok) return; // closed without choosing: asked again next time
+  await setLibrary(choice, choice === 'manual' && has);
+}
+
 // ---------------------------------------------------------------- bulunan oyunlar (0.9.3)
 // "Add game" in a manual library: the games the scan found on this PC, to tick and add.
 async function foundPicker() {
   let list;
   try { list = await api('/api/found'); } catch (e) { toast(e.message, 'error'); return; }
   const pick = new Set();
+  const meta = (f) => [f.playSeconds ? tx("Played {0}", fmtPlay(f.playSeconds)) : '', f.saves ? tx("Saves backed up") : ''].filter(Boolean).join(' · ');
   const rows = list.map((f) => `<label class="pick" data-name="${esc(lower(f.name))}"><input type="checkbox" value="${esc(f.id)}"><span class="bx"></span>
-      <div class="grow"><div class="t" lang="en">${esc(f.name)}</div><div class="s mono">${esc(f.dir)}</div></div>
+      <div class="grow"><div class="t" lang="en">${esc(f.name)}</div><div class="s mono">${esc(f.dir)}</div>${meta(f) ? `<div class="m">${esc(meta(f))}</div>` : ''}</div>
       <span class="badge st st-${esc(f.store || 'none')}" lang="${f.store ? 'en' : LANG}">${esc(storeName(f.store || ''))}</span></label>`).join('');
   const body = list.length
     ? `<p>${tx("Tick the games you want in your library. The others stay out; you can add them here any time.")}</p>
@@ -787,7 +829,8 @@ function renderSettings() {
         <div class="field-row"><label>${tx("Found games")}</label><select class="sel" data-act-change="libraryMode">
           <option value="manual" ${manualLib() ? 'selected' : ''}>${tx("I'll build my library myself")}</option>
           <option value="auto" ${manualLib() ? '' : 'selected'}>${tx("Add all games to my library automatically")}</option></select></div>
-        <p class="note" style="margin:-4px 0 14px">${manualLib() ? tx("Games found on your PC wait under <b>Add game</b>; only the ones you pick go in your library.") : tx("Every game found on your PC goes straight into your library.")}</p>
+        <p class="note" style="margin:-4px 0 14px">${manualLib() ? tx("Games found on your PC wait under <b>Add game</b>; only the ones you pick go in your library.") : tx("Every game found on your PC goes straight into your library.")}
+          ${manualLib() && resettable() ? `<button class="btn outline small" style="margin-left:8px" data-act="libReset">${tx("Pick my games again")}</button>` : ''}</p>
         <div class="list">${folders || `<p>${tx("No extra folders.")}</p>`}</div>
         <p class="note">${tx("<b>Steam, Epic, EA, Ubisoft, GOG, Battle.net and Xbox</b> libraries, installed programs and common folders like <b>C:\\GOG Games</b> and <b>D:\\Games</b> are scanned automatically. Steam play time is imported from Steam; other stores keep play time only on their own servers, so for those it starts from zero in SaveHarbor.")}</p>
       </div>
@@ -1104,6 +1147,10 @@ const ACT = {
   addGame: () => (manualLib() ? foundPicker() : ACT.addExe()),
   addExe: async () => { const r = await act(() => api('/api/add-game', {})); if (r && r.id) { await loadState(); location.hash = `#/game/${r.id}`; } },
   foundPick: () => foundPicker(),
+  libReset: async () => {
+    if (!(await confirmBox(tx("Pick your games again?"), `<p>${tx("The games now in your library move to the <b>Add game</b> list with their play time and save backups, and you tick the ones you want back. Favorites and games you added yourself stay.")}</p>`, tx("Move them to the list")))) return;
+    await setLibrary('manual', true);
+  },
   scan: () => { S.scanning = true; updateScanBtn(); act(() => api('/api/scan', {})); },
   libAdd: async () => { const r = await act(() => api('/api/library-folder/add', {})); if (r && r.ok) toast(tx("Folder added, scanning…"), 'success'); },
   libRemove: (d) => act(() => api('/api/library-folder/remove', { path: d.path })),
@@ -1138,10 +1185,15 @@ const CHANGE = {
   },
   libraryMode: async (d, el) => {
     const m = el.value;
-    if (!(await act(() => api('/api/settings', { libraryMode: m })))) { el.value = manualLib() ? 'manual' : 'auto'; return; }
-    toast(m === 'auto' ? tx("Games found on your PC are being added to your library.") : tx("New games will wait in \"Add game\" until you add them. Games already in your library stay."), 'success');
-    await loadState();
-    route();
+    const revert = () => { el.value = manualLib() ? 'manual' : 'auto'; };
+    let reset = false;
+    if (m === 'manual' && resettable()) {
+      const r = await modal(tx("Start your library over?"), `<p>${tx("Move the games now in your library to the <b>Add game</b> list, so you pick only the ones you want? Their play time and save backups are kept. Favorites and games you added yourself stay.")}</p>`,
+        [{ label: tx("Cancel"), cls: 'outline', value: null }, { label: tx("Keep my games"), cls: 'outline', value: 'keep' }, { label: tx("Move them to the list"), value: 'reset' }]);
+      if (!r) { revert(); return; }
+      reset = r === 'reset';
+    }
+    if (!(await setLibrary(m, reset))) revert();
   },
   setting: async (d, el) => {
     const v = d.inv ? !el.checked : el.checked; // "inv": ayar ters tutuluyor (ör. noShots)
@@ -1438,5 +1490,5 @@ setInterval(() => {
   updateScanBtn();
   route();
   poll();
-  setTimeout(maybeWelcome, 700);
+  setTimeout(async () => { await maybeLibraryChoice(); maybeWelcome(); }, 700);
 })();

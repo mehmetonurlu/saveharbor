@@ -629,6 +629,12 @@ func (a *App) scan() {
 	start := time.Now()
 	ex := buildExclusions()
 	set := a.settings()
+	if !set.manualLibrary() {
+		// Otomatik kütüphane: kenara alınmış oyunlar varsa geri gelsin (0.9.5).
+		a.mu.Lock()
+		a.unshelveAllLocked()
+		a.mu.Unlock()
+	}
 	folders := append(defaultLibraryFolders(), set.LibraryFolders...)
 	var cands []candidate
 	cands = append(cands, steamGames()...)
@@ -726,10 +732,14 @@ func (a *App) scan() {
 			a.mu.Unlock()
 			continue
 		}
+		_, shelved := a.data.Shelved[id]
 		a.mu.Unlock()
 		if manual {
-			// Kütüphaneye kendiliğinden girmez; "Bilgisayarında bulunanlar" listesinden kullanıcı ekler.
-			found[id] = c
+			// Kütüphaneye kendiliğinden girmez; "Oyun ekle" listesinden kullanıcı ekler. Kenara alınmış
+			// oyun zaten o listede, kendi kaydıyla (0.9.5).
+			if !shelved {
+				found[id] = c
+			}
 			continue
 		}
 		g = a.newGameFrom(c)
@@ -830,8 +840,8 @@ func (a *App) scan() {
 	a.save()
 	if len(added) > 0 {
 		a.emit("success", "", i18n.Tf("Scan finished: %d new games found.", len(added)))
-	} else if len(found) > 0 {
-		a.emit("info", "", i18n.Tf("Scan finished: %d games on your PC aren't in your library. Add the ones you want with \"Add game\".", len(found)))
+	} else if nf := a.foundCount(); nf > 0 && manual {
+		a.emit("info", "", i18n.Tf("Scan finished: %d games on your PC aren't in your library. Add the ones you want with \"Add game\".", nf))
 	} else {
 		a.emit("info", "", i18n.Tf("Scan finished (%.1f s). No new games.", time.Since(start).Seconds()))
 	}
@@ -865,18 +875,28 @@ type FoundGame struct {
 	Name  string `json:"name"`
 	Store string `json:"store"`
 	Dir   string `json:"dir"`
+	// 0.9.5: games set aside when the library was started over keep their record and show it here.
+	PlaySeconds int64 `json:"playSeconds,omitempty"`
+	Saves       bool  `json:"saves,omitempty"` // has save backups (on this PC or on Drive)
+	Favorite    bool  `json:"favorite,omitempty"`
 }
 
 // foundGames lists the games waiting to be added, by name.
 func (a *App) foundGames() []FoundGame {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	out := []FoundGame{}
+	out := a.shelvedFoundLocked()
+	if out == nil {
+		out = []FoundGame{}
+	}
 	for id, c := range a.found {
 		if _, in := a.data.Games[id]; in {
 			continue // added in the meantime (e.g. by picking its exe)
 		}
-		name := strings.TrimSpace(strings.NewReplacer("™", "", "®", "").Replace(c.Name))
+		if _, sh := a.data.Shelved[id]; sh {
+			continue
+		}
+		name := cleanName(c.Name)
 		if name == "" {
 			name = prettyFolder(filepath.Base(c.Dir))
 		}
@@ -895,9 +915,11 @@ func (a *App) foundGames() []FoundGame {
 func (a *App) foundCount() int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	n := 0
+	n := len(a.shelvedFoundLocked())
 	for id := range a.found {
-		if _, in := a.data.Games[id]; !in {
+		_, in := a.data.Games[id]
+		_, sh := a.data.Shelved[id]
+		if !in && !sh {
 			n++
 		}
 	}
@@ -908,7 +930,19 @@ func (a *App) foundCount() int {
 func (a *App) addFound(ids []string) []string {
 	a.mu.Lock()
 	var cs []candidate
+	var back []string
 	for _, id := range ids {
+		if g, sh := a.data.Shelved[id]; sh {
+			// Kenara alınmış oyun kendi kaydıyla döner (0.9.5).
+			delete(a.data.Shelved, id)
+			delete(a.found, id)
+			if _, in := a.data.Games[id]; !in {
+				a.data.Games[id] = g
+				back = append(back, id)
+				a.touch()
+			}
+			continue
+		}
 		c, okc := a.found[id]
 		if !okc {
 			continue
@@ -919,7 +953,7 @@ func (a *App) addFound(ids []string) []string {
 		}
 	}
 	a.mu.Unlock()
-	var added []string
+	added := []string{}
 	for _, c := range cs {
 		g := a.newGameFrom(c)
 		a.mu.Lock()
@@ -930,15 +964,15 @@ func (a *App) addFound(ids []string) []string {
 		}
 		a.mu.Unlock()
 	}
-	if len(added) == 0 {
+	if len(added) == 0 && len(back) == 0 {
 		return added
 	}
 	a.save()
 	go func() {
-		a.prepareGames(added, nil)
+		a.prepareGames(added, back)
 		a.save()
 	}()
-	return added
+	return append(added, back...)
 }
 
 func (a *App) newGameFrom(c candidate) *Game {
