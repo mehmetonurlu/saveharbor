@@ -4,14 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gizlilik Politikası · SaveHarbor</title>
+<meta name="theme-color" content="#09090b">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
+<script>
+  (function () {
+    var l;
+    try { l = new URLSearchParams(location.search).get('lang') || localStorage.getItem('sh-lang'); } catch (e) {}
+    if (l !== 'tr' && l !== 'en') l = /^tr\b/i.test(navigator.language || '') ? 'tr' : 'en';
+    document.documentElement.setAttribute('data-lang', l);
+  })();
+</script>
 </head>
-<body>
+<body class="doc">
 <header class="top">
-  <img src="icon.png" alt="">
-  <a class="brand" href="./"><b>SAVE</b>HARBOR</a>
-  <nav><a href="./">Ana sayfa</a><a class="on" href="gizlilik.html">Gizlilik</a><a href="kosullar.html">Koşullar</a></nav>
+  <a class="brand" href="./" aria-label="SaveHarbor"><img src="icon.png" alt="" width="34" height="34"><span><b>SAVE</b>HARBOR</span></a>
+  <nav aria-label="Main">
+    <a href="./"><span data-l="en">Home</span><span data-l="tr">Ana sayfa</span></a>
+    <a class="on" href="gizlilik.html"><span data-l="en">Privacy</span><span data-l="tr">Gizlilik</span></a>
+    <a href="kosullar.html"><span data-l="en">Terms</span><span data-l="tr">Koşullar</span></a>
+    <a href="https://github.com/mehmetonurlu/saveharbor">GitHub</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language / Dil">
+    <button type="button" data-set-lang="tr">TR</button><button type="button" data-set-lang="en">EN</button>
+  </div>
 </header>
 <main>
   <div class="kicker">SaveHarbor</div>
@@ -132,6 +148,7 @@
     <p>If this policy changes, the current version is published on this page. <a href="mailto:seffiiim@gmail.com">seffiiim@gmail.com</a> · Developer: Mehmet Onurlu</p>
   </section>
 </main>
-<footer>SaveHarbor · Mehmet Onurlu tarafından Claude ile yapıldı<br><a href="./">Ana sayfa</a><a href="kosullar.html">Kullanım Koşulları</a></footer>
+<footer>SaveHarbor · Mehmet Onurlu tarafından Claude ile yapıldı · made by Mehmet Onurlu with Claude<br><a href="./">Ana sayfa / Home</a><a href="gizlilik.html">Gizlilik Politikası / Privacy Policy</a><a href="kosullar.html">Kullanım Koşulları / Terms of Service</a></footer>
+<script src="site.js"></script>
 </body>
 </html>

@@ -1,49 +1,258 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en" data-lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SaveHarbor · Oyun save'lerin güvende</title>
-<meta name="description" content="SaveHarbor: Windows için ücretsiz oyun kütüphanesi. Oynama süreni tutar, oyun save'lerini kendi Google Drive'ına yedekler, arkadaşlarınla sohbet etmeni sağlar.">
+<title>SaveHarbor · Free game library for Windows that backs up your saves</title>
+<meta name="description" content="SaveHarbor is a free game library for Windows. It finds every game on your PC, tracks play time and backs up your game saves to your own Google Drive. Friends, chat and Play Together included.">
+<meta property="og:title" content="SaveHarbor">
+<meta property="og:description" content="Every game on your PC. Saves backed up to your own Google Drive.">
+<meta property="og:image" content="https://mehmetonurlu.github.io/saveharbor/docs/img/library-en.webp">
+<meta name="theme-color" content="#09090b">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
+<script>
+  (function () {
+    var l;
+    try { l = new URLSearchParams(location.search).get('lang') || localStorage.getItem('sh-lang'); } catch (e) {}
+    if (l !== 'tr' && l !== 'en') l = /^tr\b/i.test(navigator.language || '') ? 'tr' : 'en';
+    document.documentElement.setAttribute('data-lang', l);
+    document.documentElement.lang = l;
+  })();
+</script>
 </head>
 <body>
+<a class="skip" href="#main"><span data-l="en">Skip to content</span><span data-l="tr">İçeriğe geç</span></a>
+
 <header class="top">
-  <img src="icon.png" alt="">
-  <a class="brand" href="./"><b>SAVE</b>HARBOR</a>
-  <nav><a class="on" href="./">Ana sayfa</a><a href="gizlilik.html">Gizlilik</a><a href="kosullar.html">Koşullar</a></nav>
+  <a class="brand" href="./" aria-label="SaveHarbor"><img src="icon.png" alt="" width="34" height="34"><span><b>SAVE</b>HARBOR</span></a>
+  <nav aria-label="Main">
+    <a href="#features"><span data-l="en">Features</span><span data-l="tr">Özellikler</span></a>
+    <a href="#data"><span data-l="en">Your data</span><span data-l="tr">Verilerin</span></a>
+    <a href="#install"><span data-l="en">Install</span><span data-l="tr">Kurulum</span></a>
+    <a href="#faq"><span data-l="en">FAQ</span><span data-l="tr">SSS</span></a>
+    <a href="https://github.com/mehmetonurlu/saveharbor">GitHub</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language / Dil">
+    <button type="button" data-set-lang="tr">TR</button><button type="button" data-set-lang="en">EN</button>
+  </div>
 </header>
-<main>
+
+<main id="main">
   <section class="hero">
-    <div class="kicker">Windows için ücretsiz oyun kütüphanesi</div>
-    <h1>Save'lerin <b>güvende</b>.</h1>
-    <p class="lead">SaveHarbor bilgisayarındaki bütün oyunları tek bir yerde toplar. Oynama süreni tutar, save dosyalarını bulur ve <b>senin kendi Google Drive'ına</b> yedekler. Oyunu silsen, bilgisayar değiştirsen ya da yıllar sonra yeniden kursan bile save'in seni bekler.</p>
+    <div class="hero-text">
+      <h1>
+        <span data-l="en">Your saves, safe in harbor.</span>
+        <span data-l="tr">Save'lerin limanda güvende.</span>
+      </h1>
+      <p class="lead" data-l="en">SaveHarbor finds every game on your PC, keeps track of your play time and backs up your save files to <b>your own Google Drive</b>. Reinstall a game, move to a new PC or lose a disk, and your progress is still there.</p>
+      <p class="lead" data-l="tr">SaveHarbor bilgisayarındaki bütün oyunları bulur, oynama süreni tutar ve save dosyalarını <b>kendi Google Drive'ına</b> yedekler. Oyunu silip yeniden kursan, bilgisayar değiştirsen ya da diskin bozulsa bile ilerlemen yerinde durur.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/mehmetonurlu/saveharbor/releases/latest/download/SaveHarbor-Setup.exe">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg>
+          <span data-l="en">Download for Windows</span><span data-l="tr">Windows için indir</span>
+        </a>
+        <a class="btn ghost" href="https://github.com/mehmetonurlu/saveharbor">
+          <span data-l="en">Source code</span><span data-l="tr">Kaynak kodu</span>
+        </a>
+      </div>
+      <p class="meta">
+        <span data-l="en"><span class="ver">Latest version</span>, Windows 10/11, 64-bit. Free, no ads.</span>
+        <span data-l="tr"><span class="ver">Son sürüm</span>, Windows 10/11, 64-bit. Ücretsiz, reklamsız.</span>
+      </p>
+    </div>
+
+    <div class="hero-visual">
+    <figure class="shot">
+      <img src="docs/img/library-en.webp" data-img="library" width="1920" height="1200"
+           alt="SaveHarbor library with the last played game, recent games and game covers">
+    </figure>
+      <div class="autosave" aria-hidden="true">
+        <span class="ring"></span>
+        <span class="as-text">
+          <span class="as-step s1"><span data-l="en">Neon Meridian saved</span><span data-l="tr">Neon Meridian kaydetti</span></span>
+          <span class="as-step s2"><span data-l="en">Zipped and checked</span><span data-l="tr">Sıkıştırıldı, doğrulandı</span></span>
+          <span class="as-step s3"><span data-l="en">On your Google Drive</span><span data-l="tr">Google Drive'ında</span></span>
+        </span>
+      </div>
+    </div>
   </section>
 
-  <h2>Neler yapar?</h2>
-  <div class="grid">
-    <div class="card"><h3>Bütün oyunlar</h3><p>Steam, Epic, GOG, EA, Ubisoft, Battle.net, Riot, Xbox oyunlarını, Minecraft'ı (Java) ve elle eklediğin her oyunu bulur.</p></div>
-    <div class="card"><h3>Save yedekleme</h3><p>Oyun kaydettiğinde ve kapandığında save'i yakalar, Drive'ındaki <b>SaveHarbor-Don't Delete</b> klasörüne yükler.</p></div>
-    <div class="card"><h3>Çakışma yok</h3><p>Drive'dan indirme kendiliğinden yapılmaz. Save düğmesiyle karşılaştırıp sen indirirsin; indirmeden önce bilgisayardaki save ayrıca yedeklenir.</p></div>
-    <div class="card"><h3>Google ile profil</h3><p>Google hesabınla giriş yapınca profilin kendiliğinden oluşur. Ayrı bir kayıt ya da şifre yok.</p></div>
-    <div class="card"><h3>Arkadaşlar ve sohbet</h3><p>Arkadaşlarını kodla ya da e-postayla ekle, kimin ne oynadığını gör, birebir ya da grupça yazış.</p></div>
-    <div class="card"><h3>Kendini günceller</h3><p>Yeni sürümler imzalı olarak GitHub'dan gelir. Oyun açıkken hiçbir güncelleme kurulmaz.</p></div>
-  </div>
+  <section class="journey" aria-labelledby="journey-h">
+    <h2 id="journey-h"><span data-l="en">How a save gets to safety</span><span data-l="tr">Bir save nasıl güvene ulaşır?</span></h2>
+    <ol class="track">
+      <li>
+        <h3><span data-l="en">You play</span><span data-l="tr">Oynarsın</span></h3>
+        <p data-l="en">While a game runs, SaveHarbor watches only that game's save folders. No scanning, no load on your PC.</p>
+        <p data-l="tr">Oyun açıkken SaveHarbor sadece o oyunun save klasörlerini izler. Tarama yok, bilgisayarına yük yok.</p>
+      </li>
+      <li>
+        <h3><span data-l="en">The game saves</span><span data-l="tr">Oyun kaydeder</span></h3>
+        <p data-l="en">About 15 seconds after the game finishes writing, the save is zipped. Nothing changed? No new backup.</p>
+        <p data-l="tr">Oyun yazmayı bitirdikten yaklaşık 15 saniye sonra save sıkıştırılır. Değişen bir şey yoksa yeni yedek alınmaz.</p>
+      </li>
+      <li>
+        <h3><span data-l="en">It's checked</span><span data-l="tr">Doğrulanır</span></h3>
+        <p data-l="en">Every zip is read back before it counts as a backup. A damaged one is never restored.</p>
+        <p data-l="tr">Her zip yedek sayılmadan önce geri okunup kontrol edilir. Bozuk bir yedek asla geri yüklenmez.</p>
+      </li>
+      <li class="cloud">
+        <h3><span data-l="en">It's on your Drive</span><span data-l="tr">Drive'ındadır</span></h3>
+        <p data-l="en">Uploaded to <b>SaveHarbor-Don't Delete</b> in your Drive and compared with Drive's checksum. One more backup is taken when the game closes.</p>
+        <p data-l="tr">Drive'ındaki <b>SaveHarbor-Don't Delete</b> klasörüne yüklenir ve Drive'ın sağlamasıyla karşılaştırılır. Oyun kapanınca bir yedek daha alınır.</p>
+      </li>
+    </ol>
+  </section>
 
-  <h2>Verilerin nerede?</h2>
-  <p>SaveHarbor'un kendine ait bir sunucusu yok. <b>Oyun listen, oynama sürelerin ve ayarların</b> sadece senin bilgisayarında durur. <b>Save yedeklerin</b> sadece senin Google Drive'ına gider; SaveHarbor Drive'ında yalnızca kendi oluşturduğu dosyaları görebilir, diğer dosyalarına erişemez.</p>
-  <p>Google ile giriş yaptığında <b>arkadaşlar ve sohbet</b> için gereken bilgiler (görünen adın, profil fotoğrafın, arkadaş kodun, arkadaş listen, o an oynadığın oyunun adı ve mesajların) Google'ın Firebase hizmetinde SaveHarbor'a ait bir veritabanında tutulur. Hangi bilginin kime göründüğü ve nasıl silineceği <a href="gizlilik.html">Gizlilik Politikası</a>'nda tek tek yazıyor.</p>
+  <section id="features" class="features" aria-labelledby="features-h">
+    <h2 id="features-h"><span data-l="en">What it does</span><span data-l="tr">Neler yapar?</span></h2>
 
-  <h2>İletişim</h2>
-  <p>Soru, öneri ya da sorun bildirmek için: <a href="mailto:seffiiim@gmail.com">seffiiim@gmail.com</a></p>
+    <div class="row">
+      <figure class="shot"><img src="docs/img/game-en.webp" data-img="game" width="1920" height="1200" loading="lazy"
+        alt="A game page with Play and Save buttons, play time, last backup and Google Drive status"></figure>
+      <div class="row-text">
+        <h3><span data-l="en">One library for every store</span><span data-l="tr">Bütün mağazalar tek kütüphanede</span></h3>
+        <p data-l="en">SaveHarbor finds games from every launcher and folder on your PC, shows them with their covers and launches each one through its own store, so copy protection never gets in the way.</p>
+        <p data-l="tr">SaveHarbor bilgisayarındaki her launcher'dan ve klasörden oyunları bulur, kapaklarıyla gösterir ve her birini kendi mağazası üzerinden açar; kopya koruması hiç sorun çıkarmaz.</p>
+        <ul class="stores" aria-label="Supported stores">
+          <li>Steam</li><li>Epic Games</li><li>EA app</li><li>Ubisoft Connect</li><li>GOG</li><li>Battle.net</li><li>Riot</li><li>Xbox / Game Pass</li><li>Minecraft Java</li>
+        </ul>
+        <p data-l="en"><b>Play time</b> counts even when you start a game outside SaveHarbor, and Steam's own play time is imported.</p>
+        <p data-l="tr"><b>Oynama süresi</b>, oyunu SaveHarbor dışından açsan bile sayılır; Steam'in kendi süresi de içe aktarılır.</p>
+      </div>
+    </div>
 
-  <section class="en">
-    <div class="kicker">English</div>
-    <p><b>SaveHarbor</b> is a free game library app for Windows. It finds the games on your PC, tracks play time, and backs up your game save files to <b>your own Google Drive</b> (a folder named "SaveHarbor-Don't Delete"). It also lets you add friends, see what they are playing and chat with them.</p>
-    <p>SaveHarbor has no servers of its own. Your game list, play time and settings stay on your computer, and your save backups go only to your own Drive. When you sign in with Google, the data needed for friends and chat (display name, profile picture, friend code, friend list, the name of the game you are playing, and your messages) is stored in SaveHarbor's Google Firebase database. Read our <a href="gizlilik.html#en">Privacy Policy</a> and <a href="kosullar.html#en">Terms of Service</a>. Contact: <a href="mailto:seffiiim@gmail.com">seffiiim@gmail.com</a>.</p>
+    <div class="row flip">
+      <figure class="shot"><img src="docs/img/saves-en.webp" data-img="saves" width="1920" height="1200" loading="lazy"
+        alt="The save timeline: every backup on this PC and on Drive, with play time, reason and a screenshot"></figure>
+      <div class="row-text">
+        <h3><span data-l="en">Go back to any save</span><span data-l="tr">İstediğin save'e geri dön</span></h3>
+        <p data-l="en">The <b>save timeline</b> lists every backup on this PC and on Drive, with how long you had played by then and a small screenshot of the moment.</p>
+        <p data-l="tr"><b>Save zaman çizelgesi</b> bu bilgisayardaki ve Drive'daki bütün yedekleri, o ana kadar ne kadar oynadığınla ve o anın küçük bir ekran görüntüsüyle listeler.</p>
+        <p data-l="en">Before a restore, your current save is backed up, and the restore can be undone for a day. Drive downloads are never automatic: when another PC has a newer save, SaveHarbor asks which one should continue.</p>
+        <p data-l="tr">Geri yüklemeden önce mevcut save'in yedeklenir ve geri yükleme bir gün boyunca geri alınabilir. Drive'dan indirme asla kendiliğinden olmaz: başka bir bilgisayarda daha yeni save varsa hangisinin devam edeceğini SaveHarbor sana sorar.</p>
+      </div>
+    </div>
+
+    <div class="row">
+      <figure class="shot"><img src="docs/img/friends-en.webp" data-img="friends" width="1920" height="1200" loading="lazy"
+        alt="Friends: who is in game and for how long, chats and group chats"></figure>
+      <div class="row-text">
+        <h3><span data-l="en">Friends, chat and Play Together</span><span data-l="tr">Arkadaşlar, sohbet ve Birlikte Oyna</span></h3>
+        <p data-l="en">Add friends with a code like <b>SH-7K2QMX</b> or by email, see who is playing what and for how long, and chat one-on-one or in groups of up to 20.</p>
+        <p data-l="tr">Arkadaşlarını <b>SH-7K2QMX</b> gibi bir kodla ya da e-postayla ekle, kimin ne kadardır ne oynadığını gör, birebir ya da 20 kişiye kadar gruplarla yazış.</p>
+        <p data-l="en"><b>Play Together</b> <span class="tag">beta</span> puts you and a friend on an encrypted virtual LAN, like Hamachi, so LAN games see each other. Shift+Tab opens a small panel in game.</p>
+        <p data-l="tr"><b>Birlikte Oyna</b> <span class="tag">beta</span> seni ve arkadaşını şifreli bir sanal LAN'a bağlar (Hamachi gibi), LAN oyunlarında birbirinizi görürsünüz. Oyundayken Shift+Tab küçük bir panel açar.</p>
+      </div>
+    </div>
+
+    <ul class="also">
+      <li><h4><span data-l="en">Mods</span><span data-l="tr">Modlar</span></h4>
+        <p data-l="en">Turn mods on and off, install them from zip, 7z or rar.</p><p data-l="tr">Modları aç, kapat; zip, 7z ya da rar'dan kur.</p></li>
+      <li><h4><span data-l="en">Registry saves</span><span data-l="tr">Kayıt defteri save'leri</span></h4>
+        <p data-l="en">Games that save to the registry are backed up when they close.</p><p data-l="tr">Kayıt defterine kaydeden oyunlar kapanınca yedeklenir.</p></li>
+      <li><h4><span data-l="en">Signed updates</span><span data-l="tr">İmzalı güncellemeler</span></h4>
+        <p data-l="en">New versions install themselves, never while you play.</p><p data-l="tr">Yeni sürümler kendiliğinden kurulur, oyun açıkken asla.</p></li>
+      <li><h4><span data-l="en">English and Turkish</span><span data-l="tr">Türkçe ve İngilizce</span></h4>
+        <p data-l="en">Pick the language in the setup wizard or in Settings.</p><p data-l="tr">Dili kurulumda ya da Ayarlar'da seç.</p></li>
+    </ul>
+    <p class="fine" data-l="en">Screenshots show invented sample games with original artwork. In the app, covers come from each game's Steam store page.</p>
+    <p class="fine" data-l="tr">Ekran görüntülerinde özgün görselli, hayalî örnek oyunlar var. Programda kapaklar her oyunun Steam mağaza sayfasından gelir.</p>
+  </section>
+
+  <section id="data" class="data" aria-labelledby="data-h">
+    <h2 id="data-h"><span data-l="en">Where your data is</span><span data-l="tr">Verilerin nerede?</span></h2>
+    <p class="section-lead" data-l="en">SaveHarbor has no servers of its own and sells no data. Everything lives in one of three places.</p>
+    <p class="section-lead" data-l="tr">SaveHarbor'un kendine ait bir sunucusu yok ve hiçbir veri satılmaz. Her şey şu üç yerden birinde durur.</p>
+    <div class="places">
+      <div class="place">
+        <h3><span data-l="en">On your PC</span><span data-l="tr">Bilgisayarında</span></h3>
+        <p data-l="en">Your game list, play time, settings and local backups, in <code>%APPDATA%\SaveHarbor</code>. Your Google sign-in is encrypted with Windows' own DPAPI.</p>
+        <p data-l="tr">Oyun listen, oynama sürelerin, ayarların ve yerel yedeklerin <code>%APPDATA%\SaveHarbor</code> klasöründe. Google oturumun Windows'un kendi şifrelemesiyle (DPAPI) şifreli.</p>
+      </div>
+      <div class="place cloud">
+        <h3><span data-l="en">In your Google Drive</span><span data-l="tr">Google Drive'ında</span></h3>
+        <p data-l="en">Your save backups, in a folder named <b>SaveHarbor-Don't Delete</b>. SaveHarbor can only see the files it created; it can't see, read or change anything else in your Drive.</p>
+        <p data-l="tr">Save yedeklerin, <b>SaveHarbor-Don't Delete</b> adlı klasörde. SaveHarbor yalnızca kendi oluşturduğu dosyaları görebilir; Drive'ındaki diğer dosyaları göremez, okuyamaz, değiştiremez.</p>
+      </div>
+      <div class="place">
+        <h3><span data-l="en">In SaveHarbor's Firebase</span><span data-l="tr">SaveHarbor'un Firebase'inde</span></h3>
+        <p data-l="en">Only after you sign in with Google, and only what friends and chat need: display name, profile photo, friend code, friend list, the name of the game you're playing and your messages.</p>
+        <p data-l="tr">Sadece Google ile giriş yaptıktan sonra ve sadece arkadaşlar ve sohbet için gerekenler: görünen adın, profil fotoğrafın, arkadaş kodun, arkadaş listen, oynadığın oyunun adı ve mesajların.</p>
+      </div>
+    </div>
+    <p data-l="en">Who can see what, and how to delete it: <a href="gizlilik.html#en">Privacy Policy</a>, <a href="kosullar.html#en">Terms of Service</a>.</p>
+    <p data-l="tr">Hangi bilginin kime göründüğü ve nasıl silineceği: <a href="gizlilik.html">Gizlilik Politikası</a>, <a href="kosullar.html">Kullanım Koşulları</a>.</p>
+  </section>
+
+  <section id="install" class="install" aria-labelledby="install-h">
+    <h2 id="install-h"><span data-l="en">Install</span><span data-l="tr">Kurulum</span></h2>
+    <ol class="steps">
+      <li>
+        <p data-l="en">Download <a href="https://github.com/mehmetonurlu/saveharbor/releases/latest/download/SaveHarbor-Setup.exe"><b>SaveHarbor-Setup.exe</b></a> and run it. The setup wizard asks for your language and how your library should be built.</p>
+        <p data-l="tr"><a href="https://github.com/mehmetonurlu/saveharbor/releases/latest/download/SaveHarbor-Setup.exe"><b>SaveHarbor-Setup.exe</b></a> dosyasını indirip çalıştır. Kurulum sihirbazı dilini ve kütüphanenin nasıl oluşturulacağını sorar.</p>
+      </li>
+      <li>
+        <p data-l="en">SaveHarbor isn't code-signed yet, so Windows SmartScreen may warn you. Click <b>More info</b>, then <b>Run anyway</b>.</p>
+        <p data-l="tr">SaveHarbor henüz kod imzalı değil, Windows SmartScreen uyarı verebilir. <b>Ek bilgi</b>'ye, ardından <b>Yine de çalıştır</b>'a tıkla.</p>
+      </li>
+      <li>
+        <p data-l="en">Click <b>Sign in with Google</b> to turn on Drive backups and friends. Without signing in, your saves are still backed up on your PC.</p>
+        <p data-l="tr">Drive yedeklemeyi ve arkadaşları açmak için <b>Google ile giriş yap</b>'a tıkla. Giriş yapmasan da save'lerin bilgisayarında yedeklenir.</p>
+      </li>
+    </ol>
+    <p class="fine" data-l="en">Installed copies update themselves. Installing over an older version keeps your library, settings and backups.</p>
+    <p class="fine" data-l="tr">Kurulu SaveHarbor kendini günceller. Eski bir sürümün üstüne kurmak kütüphaneni, ayarlarını ve yedeklerini korur.</p>
+  </section>
+
+  <section id="faq" class="faq" aria-labelledby="faq-h">
+    <h2 id="faq-h"><span data-l="en">Questions</span><span data-l="tr">Sık sorulanlar</span></h2>
+    <details>
+      <summary><span data-l="en">Is it really free?</span><span data-l="tr">Gerçekten ücretsiz mi?</span></summary>
+      <p data-l="en">Yes. No ads, no subscription, no account of its own. Backups use the free space in your own Google Drive.</p>
+      <p data-l="tr">Evet. Reklam yok, abonelik yok, ayrı bir hesap yok. Yedekler kendi Google Drive'ındaki boş alanı kullanır.</p>
+    </details>
+    <details>
+      <summary><span data-l="en">What if I play on two PCs?</span><span data-l="tr">İki bilgisayarda oynarsam ne olur?</span></summary>
+      <p data-l="en">Sign in with the same Google account on both. Before uploading, SaveHarbor checks Drive: if the other PC has a save this one has never seen, it uploads nothing and asks which save should continue. Both are kept either way.</p>
+      <p data-l="tr">İkisinde de aynı Google hesabıyla giriş yap. SaveHarbor yüklemeden önce Drive'a bakar: diğer bilgisayarda bu bilgisayarın hiç görmediği bir save varsa hiçbir şey yüklemez ve hangisinin devam edeceğini sorar. İki save de her durumda saklanır.</p>
+    </details>
+    <details>
+      <summary><span data-l="en">Does it touch the game itself?</span><span data-l="tr">Oyunun kendisine dokunuyor mu?</span></summary>
+      <p data-l="en">SaveHarbor doesn't inject anything into games. They start through their own stores, and the in-game panel is a separate window drawn over the game, which is why it needs borderless or windowed mode.</p>
+      <p data-l="tr">SaveHarbor oyunlara hiçbir şey enjekte etmez. Oyunlar kendi mağazaları üzerinden açılır; oyun içi panel de oyunun üstüne çizilen ayrı bir penceredir, bu yüzden kenarlıksız ya da pencere modu ister.</p>
+    </details>
+    <details>
+      <summary><span data-l="en">Can I see the code?</span><span data-l="tr">Kodu görebilir miyim?</span></summary>
+      <p data-l="en">Yes, it's on <a href="https://github.com/mehmetonurlu/saveharbor">GitHub</a> under the GNU GPL v3 with <a href="https://github.com/mehmetonurlu/saveharbor/blob/main/ADDITIONAL-TERMS.md">additional terms</a>: forks must keep the credit to Mehmet Onurlu and SaveHarbor and use their own name and logo.</p>
+      <p data-l="tr">Evet, <a href="https://github.com/mehmetonurlu/saveharbor">GitHub</a>'da, GNU GPL v3 ve <a href="https://github.com/mehmetonurlu/saveharbor/blob/main/ADDITIONAL-TERMS.md#türkçe-özet">ek şartlarla</a>: fork'lar Mehmet Onurlu ve SaveHarbor atfını korumalı, kendi adlarını ve logolarını kullanmalı.</p>
+    </details>
+    <details>
+      <summary><span data-l="en">Something went wrong. Where do I report it?</span><span data-l="tr">Bir sorun var, nereye bildireyim?</span></summary>
+      <p data-l="en">In SaveHarbor, open <b>Settings → About → Report a problem</b>: it prepares a report with your user name, PC name and email removed. Or write to <a href="mailto:seffiiim@gmail.com">seffiiim@gmail.com</a>.</p>
+      <p data-l="tr">SaveHarbor'da <b>Ayarlar → Hakkında → Sorun bildir</b>'i aç: kullanıcı adın, bilgisayar adın ve e-postan çıkarılmış bir rapor hazırlar. Ya da <a href="mailto:seffiiim@gmail.com">seffiiim@gmail.com</a> adresine yaz.</p>
+    </details>
+  </section>
+
+  <section class="contact" aria-labelledby="contact-h">
+    <h2 id="contact-h"><span data-l="en">Contact</span><span data-l="tr">İletişim</span></h2>
+    <p data-l="en">Questions, ideas or problems: <a href="mailto:seffiiim@gmail.com">seffiiim@gmail.com</a> or <a href="https://github.com/mehmetonurlu/saveharbor/issues">GitHub issues</a>.</p>
+    <p data-l="tr">Soru, öneri ya da sorun bildirmek için: <a href="mailto:seffiiim@gmail.com">seffiiim@gmail.com</a> ya da <a href="https://github.com/mehmetonurlu/saveharbor/issues">GitHub issues</a>.</p>
   </section>
 </main>
-<footer>SaveHarbor · Mehmet Onurlu tarafından Claude ile yapıldı<br><a href="gizlilik.html">Gizlilik Politikası</a><a href="kosullar.html">Kullanım Koşulları</a></footer>
+
+<footer class="foot">
+  <p data-l="en">SaveHarbor, made by Mehmet Onurlu with Claude. © 2026 Mehmet Onurlu, free software under the GNU GPL v3.</p>
+  <p data-l="tr">SaveHarbor, Mehmet Onurlu tarafından Claude ile yapıldı. © 2026 Mehmet Onurlu, GNU GPL v3 lisanslı özgür yazılım.</p>
+  <nav aria-label="Footer">
+    <a href="gizlilik.html"><span data-l="en">Privacy Policy</span><span data-l="tr">Gizlilik Politikası</span></a>
+    <a href="kosullar.html"><span data-l="en">Terms of Service</span><span data-l="tr">Kullanım Koşulları</span></a>
+    <a href="https://github.com/mehmetonurlu/saveharbor">GitHub</a>
+    <a href="https://github.com/mehmetonurlu/saveharbor/releases"><span data-l="en">Releases</span><span data-l="tr">Sürümler</span></a>
+    <a href="https://github.com/mehmetonurlu/saveharbor/blob/main/LICENSE"><span data-l="en">License</span><span data-l="tr">Lisans</span></a>
+  </nav>
+</footer>
+
+<script src="site.js"></script>
 </body>
 </html>
