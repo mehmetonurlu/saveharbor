@@ -1,0 +1,44 @@
+SaveHarbor relay server — setup (Oracle Cloud Always Free, Frankfurt, Ubuntu 22.04/24.04)
+
+1) Build (in the project folder, on Linux/WSL or with Claude):
+   Ampere (ARM) server:  GOOS=linux GOARCH=arm64 CGO_ENABLED=0 GOFLAGS=-mod=mod GOPROXY=off go build -trimpath -o saveharbor-relay ./cmd/relay
+   AMD micro server:     the same command with GOARCH=amd64.
+
+2) Copy it to the server and install:
+   sudo install -m 755 saveharbor-relay /usr/local/bin/
+   sudo mkdir -p /etc/saveharbor-relay
+   head -c 48 /dev/urandom | base64 | sudo tee /etc/saveharbor-relay/secret >/dev/null
+   sudo chmod 600 /etc/saveharbor-relay/secret
+   sudo useradd --system --no-create-home saveharbor-relay
+   sudo chown saveharbor-relay /etc/saveharbor-relay/secret
+   Relay key (0.9.4: sign-in tokens reach the relay encrypted with it):
+   saveharbor-relay -genkey
+     → copy the "private" line's hex into the key file, keep the "public" hex for step 5:
+   echo <private hex> | sudo tee /etc/saveharbor-relay/key >/dev/null
+   sudo chmod 600 /etc/saveharbor-relay/key && sudo chown saveharbor-relay /etc/saveharbor-relay/key
+   (The service also prints its public key in the log at every start: journalctl -u saveharbor-relay)
+
+3) systemd (/etc/systemd/system/saveharbor-relay.service):
+   [Unit]
+   Description=SaveHarbor relay
+   After=network-online.target
+   [Service]
+   User=saveharbor-relay
+   ExecStart=/usr/local/bin/saveharbor-relay -listen :47840
+   Restart=always
+   RestartSec=3
+   NoNewPrivileges=yes
+   [Install]
+   WantedBy=multi-user.target
+   → sudo systemctl daemon-reload && sudo systemctl enable --now saveharbor-relay
+
+4) Port: UDP 47840 must be opened in TWO places:
+   - Oracle console → VCN → Security List → Ingress: 0.0.0.0/0, UDP, destination port 47840
+   - Inside Ubuntu (Oracle images ship with a closed iptables):
+     sudo iptables -I INPUT 6 -p udp --dport 47840 -j ACCEPT && sudo netfilter-persistent save
+
+5) Firebase → Realtime Database → Data: cfg/net/relays = [{"h":"<server public IP>","p":47840,"r":"fra","k":"<public hex>"}]
+   (Rule: anyone can read cfg/, nobody can write it; it's written by hand in the console.)
+   Without "k" SaveHarbor doesn't use the relay at all (it never sends the sign-in token unencrypted).
+
+6) Test: SaveHarbor → Settings → Play Together → Connection test → "Relay server: Reachable".
