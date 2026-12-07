@@ -60,7 +60,7 @@ GAMES = [
     game(8, "Frostpunk", "gog", 12 * 3600, None, ["cover"], missing=True),
 ]
 if "conflict" in sys.argv:  # 0.9.1: Drive'da başka bilgisayardan daha yeni save
-    GAMES[0]["conflict"] = dict(id="c9", name="Cyberpunk 2077_2026-12-05_22-10-04.zip", created=iso(now - timedelta(hours=5)), machine="DESKTOP-SALON",
+    GAMES[0]["conflict"] = dict(id="c9", name="Cyberpunk 2077_2026-12-05_22-10-04.zip", created=iso(now - timedelta(hours=5)), machine="DESKTOP-HOME",
                                 size=47_000_000, hash="h9", localAt=iso(now - timedelta(minutes=40)), found=iso(now), notified=True)
 STATE = dict(games=GAMES, settings=dict(libraryFolders=["D:\\Oyunlar"], keepBackups=10, autoBackup=True,
              checkCloudBeforePlay=True, onlineMeta=True, maxBackupMB=1024, googleClientId="", googleClientSecret="",
@@ -129,7 +129,7 @@ def detail(gid):
                   resolved=["C:\\Users\\Mehmet\\Saved Games\\CD Projekt Red\\Cyberpunk 2077"]) for r in g["saveRules"]]
     reasons = ["geri-yukleme-oncesi", "oyun-ici", "auto", "oyun-ici", "auto", "manual"] if "undo" in sys.argv else ["oyun-ici", "auto", "oyun-ici", "auto", "manual", "auto"]
     backups = [dict(name="b%d.zip" % i, created=iso(now - timedelta(days=(i // 2) * 2 + (1 if i > 3 else 0), hours=1 + i * 2, minutes=13 * i)), size=48_000_000 - i * 900_000,
-                    files=212, reason=reasons[i], hash="h%d" % i if i < 3 else "", machine="LAPTOP-OFIS", play=g["playSeconds"] - i * 9000, shot=i != 2)
+                    files=212, reason=reasons[i], hash="h%d" % i if i < 3 else "", machine="LAPTOP-WORK", play=g["playSeconds"] - i * 9000, shot=i != 2)
                for i in range(6)] if g["saveRules"] else []
     return dict(game=g, rules=rules, backups=backups, local=dict(files=214, size=49_100_000, newest=iso(now - timedelta(hours=20))),
                 watch=dict(active="run" in sys.argv and gid == "g07", dirs=2))
@@ -142,64 +142,64 @@ def compare(gid):
     if not g["cloudCount"]:
         return dict(signedIn=True, hasRules=True, state="none", localFiles=12, localNewest=iso(now - timedelta(days=1)))
     state = {"g01": "cloudNewer", "g02": "same", "g03": "localNewer"}.get(gid, "cloudNewer")
-    latest = dict(id="c0", name=g["name"] + "_2026-12-03.zip", created=iso(now - timedelta(hours=2)), size=47_000_000, hash="", machine="LAPTOP-OFIS")
+    latest = dict(id="c0", name=g["name"] + "_2026-12-03.zip", created=iso(now - timedelta(hours=2)), size=47_000_000, hash="", machine="LAPTOP-WORK")
     return dict(signedIn=True, hasRules=True, latest=latest, localFiles=214, localNewest=iso(now - timedelta(hours=20 if state != "localNewer" else 0, minutes=10)), state=state)
 
 
 ms = lambda d: int((now - d).timestamp() * 1000)
 ME = "uMehmet"
 FRIENDS = [
-    dict(uid="uAhmet", name="Ahmet Kaya", photo="", since=ms(timedelta(days=40)), state="game", game="Cyberpunk 2077", appId=1091500, gameSince=ms(timedelta(minutes=72)), lastSeen=ms(timedelta(minutes=1))),
-    dict(uid="uAyse", name="Ayşe Demir", photo="", since=ms(timedelta(days=12)), state="online", game="", appId=0, gameSince=0, lastSeen=ms(timedelta(minutes=2))),
-    dict(uid="uCan", name="Can Yıldız", photo="", since=ms(timedelta(days=5)), state="game", game="Albion Online", appId=761890, gameSince=ms(timedelta(minutes=8)), lastSeen=ms(timedelta(minutes=1))),
-    dict(uid="uBurak", name="Burak", photo="", since=ms(timedelta(days=90)), state="offline", game="", appId=0, gameSince=0, lastSeen=ms(timedelta(hours=2))),
-    dict(uid="uZeynep", name="Zeynep", photo="", since=ms(timedelta(days=3)), state="offline", game="", appId=0, gameSince=0, lastSeen=0),
+    dict(uid="uAlex", name="Alex", photo="", since=ms(timedelta(days=40)), state="game", game="Cyberpunk 2077", appId=1091500, gameSince=ms(timedelta(minutes=72)), lastSeen=ms(timedelta(minutes=1))),
+    dict(uid="uSam", name="Sam", photo="", since=ms(timedelta(days=12)), state="online", game="", appId=0, gameSince=0, lastSeen=ms(timedelta(minutes=2))),
+    dict(uid="uJordan", name="Jordan", photo="", since=ms(timedelta(days=5)), state="game", game="Albion Online", appId=761890, gameSince=ms(timedelta(minutes=8)), lastSeen=ms(timedelta(minutes=1))),
+    dict(uid="uChris", name="Chris", photo="", since=ms(timedelta(days=90)), state="offline", game="", appId=0, gameSince=0, lastSeen=ms(timedelta(hours=2))),
+    dict(uid="uTaylor", name="Taylor", photo="", since=ms(timedelta(days=3)), state="offline", game="", appId=0, gameSince=0, lastSeen=0),
 ]
 # Birlikte Oyna (0.8.0) senaryoları: "coop" (davet edilebilir), "coop-invite", "coop-on", "coop-relay", "coop-failed", "overlay"
 COOP_ARGS = [a for a in sys.argv if a.startswith("coop") or a == "overlay"]
 if COOP_ARGS:
-    FRIENDS.insert(0, dict(uid="uDeniz", name="Deniz Arslan", photo="", since=ms(timedelta(days=20)), state="game", game="Divinity: Original Sin 2",
+    FRIENDS.insert(0, dict(uid="uRiley", name="Riley", photo="", since=ms(timedelta(days=20)), state="game", game="Divinity: Original Sin 2",
                            appId=435150, gameSince=ms(timedelta(minutes=12)), lastSeen=ms(timedelta(minutes=1)), gameKey="divinity original sin 2", lan="1", store="gog"))
 SID = "0123456789abcdef0123456789abcdef"
 COOP_SESS = []
 if "coop-invite" in sys.argv:
-    COOP_SESS = [dict(sid=SID, host=False, hostUid="uDeniz", hostName="Deniz Arslan", game="divinity original sin 2", gameName="Divinity: Original Sin 2",
+    COOP_SESS = [dict(sid=SID, host=False, hostUid="uRiley", hostName="Riley", game="divinity original sin 2", gameName="Divinity: Original Sin 2",
                       state="pending", at=int(datetime.now(timezone.utc).timestamp() * 1000) - 25000, peers=[])]
 for k, st, path, err in (("coop-on", "connected", "stun", ""), ("coop-relay", "connected", "relay", ""),
                          ("coop-failed", "failed", "", "Doğrudan bağlantı kurulamadı ve röle sunucusu yok (iki taraf da sıkı NAT arkasında olabilir).")):
     if k in sys.argv or ("overlay" in sys.argv and k == "coop-on"):
         COOP_SESS = [dict(sid=SID, host=True, hostUid=ME, hostName="Mehmet Onurlu", game="divinity original sin 2", gameName="Divinity: Original Sin 2",
-                          state="active", at=ms(timedelta(minutes=3)), peers=[dict(uid="uDeniz", name="Deniz Arslan", state=st, path=path,
+                          state="active", at=ms(timedelta(minutes=3)), peers=[dict(uid="uRiley", name="Riley", state=st, path=path,
                           rttMs=0 if err else (38 if path == "stun" else 71), ip="10.77.142.9", error=err)])]
 COOP = dict(rev=1, view=dict(installed=True, myIp="10.77.23.188", nat="orta", sessions=COOP_SESS),
             game=dict(key="divinity original sin 2", name="Divinity: Original Sin 2", lan="1", store="gog") if COOP_ARGS else dict(key="", name="", lan="", store=""),
-            friends={"uDeniz": dict(ok=True), "uAhmet": dict(ok=False, reason="Aynı oyunu oynamıyorsunuz."), "uCan": dict(ok=False, reason="Aynı oyunu oynamıyorsunuz.")},
+            friends={"uRiley": dict(ok=True), "uAlex": dict(ok=False, reason="You're not playing the same game."), "uJordan": dict(ok=False, reason="You're not playing the same game.")},
             overlayKey="shift+tab", overlaySetting="auto", hotkey="shift+tab" if "overlay" in sys.argv else "", overlay="overlay" in sys.argv, installed=True)
-DM = "dm-uAhmet-uMehmet"
+DM = "dm-uAlex-uMehmet"
 GRP = "g-OKx3cJ1mA0bq3zP9tW8e"
 SOCIAL = dict(state="online", ready=True, uid=ME, name="Mehmet Onurlu", photo="", code="7K2QMX", invisible=False, emailFind=True,
               game="", friends=FRIENDS,
-              incoming=[dict(uid="uEmre", name="Emre Şahin", photo="", at=ms(timedelta(minutes=25)))],
+              incoming=[dict(uid="uMorgan", name="Morgan", photo="", at=ms(timedelta(minutes=25)))],
               outgoing=[dict(uid="uSelin", name="Selin", photo="", at=ms(timedelta(days=1)))],
               blocked=[], unread=3, requests=1, rev=1,
-              chats=[dict(id=DM, type="d", name="Ahmet Kaya", other="uAhmet", last="akşam Night City'de buluşuyoruz", lastFrom="uAhmet", lastFromName="Ahmet Kaya", at=ms(timedelta(minutes=4)), unread=2),
-                     dict(id=GRP, type="g", name="Gece Ekibi", other="", last="ben 10'da girerim", lastFrom="uCan", lastFromName="Can Yıldız", at=ms(timedelta(hours=1)), unread=1),
-                     dict(id="dm-uAyse-uMehmet", type="d", name="Ayşe Demir", other="uAyse", last="tamamdır", lastFrom=ME, lastFromName="Mehmet Onurlu", at=ms(timedelta(days=1)), unread=0)],
+              chats=[dict(id=DM, type="d", name="Alex", other="uAlex", last="see you in Night City tonight", lastFrom="uAlex", lastFromName="Alex", at=ms(timedelta(minutes=4)), unread=2),
+                     dict(id=GRP, type="g", name="Night Crew", other="", last="I'll be on at 10", lastFrom="uJordan", lastFromName="Jordan", at=ms(timedelta(hours=1)), unread=1),
+                     dict(id="dm-uSam-uMehmet", type="d", name="Sam", other="uSam", last="sounds good", lastFrom=ME, lastFromName="Mehmet Onurlu", at=ms(timedelta(days=1)), unread=0)],
               configured=True, embedded=True, signedIn="out" not in sys.argv, notifyGame=True, notifyMsg=True, notifySound=True, inGame="show")
 if "nofriends" in sys.argv:
     SOCIAL.update(friends=[], chats=[], incoming=[], outgoing=[], unread=0, requests=0)
 MSGS = {
     DM: [dict(id="m%02d" % i, **m) for i, m in enumerate([
-        dict(**{"from": "uAhmet"}, fromName="Ahmet Kaya", photo="", text="selam! akşam boş musun?", at=ms(timedelta(days=1, minutes=30))),
-        dict(**{"from": ME}, fromName="Mehmet Onurlu", photo="", text="iş 6'da bitiyor, sonra evdeyim", at=ms(timedelta(days=1, minutes=28))),
-        dict(**{"from": "uAhmet"}, fromName="Ahmet Kaya", photo="", text="süper, Phantom Liberty'ye başladım\nsave'i SaveHarbor'a yedekledim bu arada 😄", at=ms(timedelta(minutes=6))),
-        dict(**{"from": "uAhmet"}, fromName="Ahmet Kaya", photo="", text="akşam Night City'de buluşuyoruz", at=ms(timedelta(minutes=4))),
+        dict(**{"from": "uAlex"}, fromName="Alex", photo="", text="hey! free tonight?", at=ms(timedelta(days=1, minutes=30))),
+        dict(**{"from": ME}, fromName="Mehmet Onurlu", photo="", text="work ends at 6, home after that", at=ms(timedelta(days=1, minutes=28))),
+        dict(**{"from": "uAlex"}, fromName="Alex", photo="", text="nice, just started the expansion\nbacked up my save with SaveHarbor btw 😄", at=ms(timedelta(minutes=6))),
+        dict(**{"from": "uAlex"}, fromName="Alex", photo="", text="see you in Night City tonight", at=ms(timedelta(minutes=4))),
     ])],
     GRP: [dict(id="g%02d" % i, **m) for i, m in enumerate([
-        dict(**{"from": ME}, fromName="Mehmet Onurlu", photo="", text="Mehmet Onurlu grubu kurdu.", at=ms(timedelta(hours=3)), sys=True),
-        dict(**{"from": "uAyse"}, fromName="Ayşe Demir", photo="", text="bu akşam dungeon var mı?", at=ms(timedelta(hours=2))),
-        dict(**{"from": "uCan"}, fromName="Can Yıldız", photo="", text="var, set hazır", at=ms(timedelta(hours=1, minutes=5))),
-        dict(**{"from": "uCan"}, fromName="Can Yıldız", photo="", text="ben 10'da girerim", at=ms(timedelta(hours=1))),
+        dict(**{"from": ME}, fromName="Mehmet Onurlu", photo="", text="Mehmet Onurlu created the group.", at=ms(timedelta(hours=3)), sys=True),
+        dict(**{"from": "uSam"}, fromName="Sam", photo="", text="dungeon tonight?", at=ms(timedelta(hours=2))),
+        dict(**{"from": "uJordan"}, fromName="Jordan", photo="", text="yep, gear's ready", at=ms(timedelta(hours=1, minutes=5))),
+        dict(**{"from": "uJordan"}, fromName="Jordan", photo="", text="I'll be on at 10", at=ms(timedelta(hours=1))),
     ])],
 }
 
@@ -264,8 +264,8 @@ class H(BaseHTTPRequestHandler):
             cid = p.split("/")[4]
             return self.send(200, dict(messages=MSGS.get(cid, []), more=False))
         if p.startswith("/api/social/group/"):
-            return self.send(200, dict(id=GRP, name="Gece Ekibi", owner=ME, members=[
-                dict(uid=ME, name="Mehmet Onurlu", photo=""), dict(uid="uAyse", name="Ayşe Demir", photo=""), dict(uid="uCan", name="Can Yıldız", photo="")]))
+            return self.send(200, dict(id=GRP, name="Night Crew", owner=ME, members=[
+                dict(uid=ME, name="Mehmet Onurlu", photo=""), dict(uid="uSam", name="Sam", photo=""), dict(uid="uJordan", name="Jordan", photo="")]))
         if p.startswith("/api/games/"):
             parts = p.split("/")
             gid = parts[3]
@@ -275,9 +275,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, compare(gid))
             if parts[4] == "cloud":
                 cl = [dict(id="c%d" % i, name="Cyberpunk 2077_2026-11-%02d.zip" % (30 - i), created=iso(now - timedelta(days=(i // 2) * 2, hours=1 + i * 2, minutes=13 * i)),
-                           size=47_000_000, hash="h%d" % i, machine="LAPTOP-OFIS", play=0) for i in range(3)]
-                cl.insert(0, dict(id="c9", name="Cyberpunk 2077_2026-12-05.zip", created=iso(now - timedelta(minutes=30)), size=47_100_000, hash="h9", machine="DESKTOP-SALON", play=312 * 3600 + 4000))
-                cl.append(dict(id="c7", name="Cyberpunk 2077_2026-11-20.zip", created=iso(now - timedelta(days=16)), size=46_000_000, hash="h7", machine="DESKTOP-SALON", play=250 * 3600))
+                           size=47_000_000, hash="h%d" % i, machine="LAPTOP-WORK", play=0) for i in range(3)]
+                cl.insert(0, dict(id="c9", name="Cyberpunk 2077_2026-12-05.zip", created=iso(now - timedelta(minutes=30)), size=47_100_000, hash="h9", machine="DESKTOP-HOME", play=312 * 3600 + 4000))
+                cl.append(dict(id="c7", name="Cyberpunk 2077_2026-11-20.zip", created=iso(now - timedelta(days=16)), size=46_000_000, hash="h7", machine="DESKTOP-HOME", play=250 * 3600))
                 return self.send(200, dict(signedIn=True, backups=cl))
             if parts[4] == "mods":
                 return self.send(200, dict(folders=[dict(key="archive\\pc\\mod", path="D:\\GOG Games\\Cyberpunk 2077\\archive\\pc\\mod", exists=True,
@@ -297,7 +297,7 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/update/install":
             return self.send(200, dict(waiting="game") if UPD["gameRunning"] else dict(restarting=True))
         if self.path == "/api/social/find":
-            return self.send(200, dict(person=dict(uid="uDeniz", name="Deniz Arslan", photo=""), relation=""))
+            return self.send(200, dict(person=dict(uid="uRiley", name="Riley", photo=""), relation=""))
         if self.path == "/api/social/dm":
             return self.send(200, dict(id=DM))
         if self.path == "/api/coop/diag":
