@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+  SaveHarbor — Copyright (C) 2026 Mehmet Onurlu
+  https://github.com/mehmetonurlu/saveharbor
+  SPDX-License-Identifier: GPL-3.0-only
+  Licensed under the GNU GPL v3 with additional terms (attribution to Mehmet Onurlu
+  and SaveHarbor; no use of the SaveHarbor name or logo). See LICENSE and ADDITIONAL-TERMS.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SaveHarbor</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <nav class="rail">
+    <a class="rail-logo" href="#/library" title="SaveHarbor"><img src="icon.png" alt=""></a>
+    <a class="rail-btn" data-nav="library" href="#/library" title="Library" data-lt>
+      <svg viewBox="0 0 24 24"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>
+      <span data-l>Library</span>
+    </a>
+    <a class="rail-btn" data-nav="friends" href="#/friends" title="Friends" data-lt>
+      <svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7.5 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM9 13c-4 0-7 2-7 4.5V20h14v-2.5C16 15 13 13 9 13zm7.5 0c-.6 0-1.2.1-1.8.2 1.4 1 2.3 2.4 2.3 4.3V20h5v-2.5c0-2.5-2.5-4.5-5.5-4.5z"/></svg>
+      <span data-l>Friends</span><i class="rail-badge hidden" id="friendsBadge"></i>
+    </a>
+    <a class="rail-btn" data-nav="settings" href="#/settings" title="Settings" data-lt>
+      <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.4 4.6-.1-2.2 2-1.6-2-3.5-2.4.8a8 8 0 0 0-1.9-1.1L15.5 3h-4l-.5 2.5a8 8 0 0 0-1.9 1.1l-2.4-.8-2 3.5 2 1.6a8 8 0 0 0 0 2.2l-2 1.6 2 3.5 2.4-.8a8 8 0 0 0 1.9 1.1l.5 2.5h4l.5-2.5a8 8 0 0 0 1.9-1.1l2.4.8 2-3.5z"/></svg>
+      <span data-l>Settings</span><i class="rail-dot hidden" id="updDot"></i>
+    </a>
+    <div class="rail-fill"></div>
+    <a class="rail-account" href="#/settings" id="railAccount" title="Google account"></a>
+  </nav>
+  <div class="main">
+    <header class="top">
+      <div class="brand"><b>SAVE</b>HARBOR<span class="crumb" id="crumb">// LIBRARY</span></div>
+      <div class="top-tools">
+        <label class="search"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg><input id="search" placeholder="Search games…" data-lp autocomplete="off" spellcheck="false"></label>
+        <button class="btn ghost" id="btnScan"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.7 6H22l-3.5 4L15 10h2.6A6 6 0 1 0 18 14h2.1A8 8 0 1 1 12 4z"/></svg><span>Scan</span></button>
+        <button class="btn" id="btnAdd"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg><span data-l>Add game</span></button>
+      </div>
+    </header>
+    <div id="updBar" class="hidden"></div>
+    <section id="view"></section>
+  </div>
+</div>
+<div id="toasts"></div>
+<div id="modal" class="hidden"></div>
+<div id="overlay" class="hidden"></div>
+<div id="offline" class="hidden"><div><h2 data-l>SaveHarbor is closed</h2><p data-l>The background service has stopped. You can open SaveHarbor again from the Start menu.</p></div></div>
+<script src="i18n.js"></script>
+<script src="i18n-tr.js"></script>
+<script src="app.js"></script>
+<script src="social.js"></script>
+<script src="coop.js"></script>
+</body>
+</html>
