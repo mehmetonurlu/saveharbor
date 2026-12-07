@@ -1,0 +1,323 @@
+<!doctype html>
+<!--
+  SaveHarbor — Copyright (C) 2026 Mehmet Onurlu
+  https://github.com/mehmetonurlu/saveharbor
+  SPDX-License-Identifier: GPL-3.0-only
+  Licensed under the GNU GPL v3 with additional terms (attribution to Mehmet Onurlu
+  and SaveHarbor; no use of the SaveHarbor name or logo). See LICENSE and ADDITIONAL-TERMS.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SaveHarbor Setup</title>
+<style>
+:root { --bg:#09090b; --panel:#121216; --line:#26262d; --line2:#34343c; --text:#ece9e4; --muted:#8f8c95; --dim:#5f5d66; --red:#e4202a; --red2:#ff3d47; --redDim:#5a1013; --cyan:#3fd8e6; --green:#4fd18b; --yellow:#f3e33c; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 Bahnschrift, "Segoe UI", sans-serif; overflow: hidden; user-select: none; cursor: default; display: grid; grid-template-columns: 250px 1fr; }
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px), radial-gradient(700px 380px at 100% 0%, rgba(228,32,42,.12), transparent 60%); }
+aside { border-right: 1px solid var(--line); padding: 34px 26px 24px; display: flex; flex-direction: column; background: linear-gradient(180deg,#0e0e11,#08080a); position: relative; }
+aside::after { content: ""; position: absolute; right: -1px; top: 34px; width: 2px; height: 56px; background: var(--red); }
+aside img { width: 64px; height: 64px; filter: drop-shadow(0 0 18px rgba(228,32,42,.4)); }
+.brand { margin-top: 16px; font-size: 22px; letter-spacing: .22em; font-stretch: 75%; }
+.brand b { color: var(--red); }
+.tag { color: var(--dim); font-size: 12px; margin-top: 6px; line-height: 1.5; }
+.steps { margin-top: 32px; display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 1; }
+.st { display: flex; align-items: center; gap: 12px; padding: 9px 0; color: var(--dim); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; font-stretch: 75%; }
+.st i { width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--line2); font-style: normal; font-size: 11px; letter-spacing: 0; }
+.st.on { color: var(--text); }
+.st.on i { border-color: var(--red); background: var(--red); color: #fff; }
+.st.done { color: var(--muted); }
+.st.done i { border-color: var(--redDim); color: var(--red2); }
+.ver { margin-top: auto; color: var(--dim); font-size: 11px; line-height: 1.7; letter-spacing: .04em; }
+main { padding: 38px 38px 24px; display: flex; flex-direction: column; min-width: 0; position: relative; }
+.page { display: none; flex: 1; flex-direction: column; min-height: 0; }
+.page.on { display: flex; animation: in .22s ease; }
+@keyframes in { from { opacity: 0; transform: translateX(10px); } }
+.kicker { font-size: 11px; letter-spacing: .3em; color: var(--red2); text-transform: uppercase; font-stretch: 75%; }
+h1 { margin: 8px 0 12px; font-size: 32px; line-height: 1.02; letter-spacing: .05em; text-transform: uppercase; font-stretch: 75%; }
+p.sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+.feat { display: grid; gap: 7px; }
+.f { display: flex; gap: 14px; align-items: flex-start; padding: 8px 14px; border: 1px solid var(--line); background: rgba(20,20,24,.7); }
+.f svg { width: 20px; height: 20px; fill: var(--red2); flex: none; margin-top: 1px; }
+.f b { display: block; font-size: 14px; margin-bottom: 2px; font-weight: 600; }
+.f span { color: var(--muted); font-size: 12.5px; }
+.lbl { font-size: 11px; letter-spacing: .24em; color: var(--dim); text-transform: uppercase; font-stretch: 75%; margin: 4px 0 8px; }
+.path { display: flex; gap: 10px; margin-bottom: 16px; }
+.path div { flex: 1; height: 40px; display: flex; align-items: center; padding: 0 12px; background: #0f0f12; border: 1px solid var(--line); font-family: Consolas, monospace; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; user-select: text; }
+.chk { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.chk:last-of-type { border-bottom: 0; }
+.chk input { display: none; }
+.chk .bx { width: 20px; height: 20px; border: 1px solid var(--line2); display: grid; place-items: center; flex: none; margin-top: 1px; }
+.chk input:checked + .bx { border-color: var(--red); background: var(--red); }
+.chk input:checked + .bx::after { content: ""; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px,-1px); }
+.chk b { display: block; font-weight: 600; }
+.chk small { display: block; color: var(--dim); font-size: 12.3px; margin-top: 2px; }
+.libopts { display: grid; gap: 12px; margin-top: 4px; }
+.opt { position: relative; display: flex; gap: 16px; align-items: flex-start; padding: 16px 18px; border: 1px solid var(--line); background: rgba(20,20,24,.7); cursor: pointer; transition: border-color .15s, background .15s;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+.opt:hover { border-color: var(--line2); }
+.opt input { display: none; }
+.opt .rd { width: 20px; height: 20px; border: 1px solid var(--line2); border-radius: 50%; display: grid; place-items: center; flex: none; margin-top: 2px; }
+.opt input:checked ~ .rd { border-color: var(--red); }
+.opt input:checked ~ .rd::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px rgba(228,32,42,.7); }
+.opt:has(input:checked) { border-color: var(--red); background: rgba(228,32,42,.07); }
+.opt svg { width: 26px; height: 26px; fill: var(--muted); flex: none; margin-top: 0; }
+.opt:has(input:checked) svg { fill: var(--red2); }
+.opt b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+.opt span.d { display: block; color: var(--muted); font-size: 12.8px; line-height: 1.5; }
+.opt .rec { display: inline-block; margin-left: 10px; padding: 2px 8px; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; font-stretch: 75%; color: #fff; background: var(--red); vertical-align: 2px; font-weight: 600; }
+.libnote { margin-top: 14px; color: var(--dim); font-size: 12.5px; }
+.prog { margin-top: 10px; }
+.bar { height: 6px; background: var(--line); position: relative; overflow: hidden; }
+.bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--red), var(--red2)); transition: width .3s ease; box-shadow: 0 0 14px rgba(228,32,42,.6); }
+.ptxt { display: flex; justify-content: space-between; margin-top: 9px; color: var(--muted); font-size: 12.5px; letter-spacing: .04em; }
+.ptxt #ppct { color: var(--text); font-stretch: 75%; letter-spacing: .14em; }
+.log { margin-top: 20px; display: flex; flex-direction: column; gap: 9px; }
+.log div { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+.log div.ok { color: var(--text); }
+.log div.ok::before { content: "✓"; color: var(--green); font-weight: 700; width: 14px; text-align: center; }
+.log div.run::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--line2); border-top-color: var(--red); border-radius: 50%; animation: r .7s linear infinite; margin: 0 1px; }
+.log div.warn { color: var(--yellow); }
+.log div.warn::before { content: "!"; font-weight: 800; width: 14px; text-align: center; }
+@keyframes r { to { transform: rotate(360deg); } }
+.err { color: var(--red2); border: 1px solid var(--redDim); padding: 12px 14px; margin-top: 18px; display: none; line-height: 1.5; user-select: text; }
+.fin { padding-top: 6px; }
+.big { width: 72px; height: 72px; display: grid; place-items: center; margin-bottom: 18px; background: rgba(228,32,42,.12); border: 1px solid var(--redDim); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+.big svg { width: 36px; height: 36px; stroke: var(--red2); fill: none; stroke-width: 2.6; stroke-linecap: square; }
+.tip { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--cyan); background: rgba(20,20,24,.7); color: var(--muted); font-size: 13px; line-height: 1.55; }
+.tip b { color: var(--text); font-weight: 600; }
+.foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); }
+.foot .chk { border: 0; padding: 0; margin-right: auto; align-items: center; }
+button { height: 40px; padding: 0 22px; border: 0; cursor: pointer; background: var(--red); color: #fff; font-family: inherit; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; font-stretch: 75%; font-weight: 600;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+button:hover { background: var(--red2); }
+button.ghost { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line2); clip-path: none; }
+button.ghost:hover { color: var(--text); box-shadow: inset 0 0 0 1px var(--red); }
+button.wide { min-width: 140px; height: 46px; font-size: 15px; }
+button:disabled { opacity: .4; pointer-events: none; }
+.langs { position: absolute; top: 22px; right: 30px; display: flex; gap: 0; z-index: 2; }
+.langs button { height: 30px; padding: 0 14px; font-size: 11px; letter-spacing: .14em; clip-path: none; background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line2); }
+.langs button + button { margin-left: -1px; }
+.langs button.on { background: var(--red); color: #fff; box-shadow: inset 0 0 0 1px var(--red); }
+.langs button:hover { color: var(--text); }
+.langs .lg { align-self: center; margin-right: 10px; font-size: 11px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; font-stretch: 75%; }
+</style>
+</head>
+<body>
+<aside>
+  <img src="{{ICON}}" alt="">
+  <div class="brand"><b>SAVE</b>HARBOR</div>
+  <div class="tag" data-l>Library, cloud saves and Play Together for all your games</div>
+  <div class="steps">
+    <div class="st on" data-s="0"><i>1</i><span data-l>Welcome</span></div>
+    <div class="st" data-s="1" id="stLib"><i>2</i><span data-l>Library</span></div>
+    <div class="st" data-s="2"><i>3</i><span data-l>Options</span></div>
+    <div class="st" data-s="3"><i>4</i><span data-l>Installation</span></div>
+    <div class="st" data-s="4"><i>5</i><span data-l>Done</span></div>
+  </div>
+  <div class="ver"><span id="ver"></span><br><span data-l>Made by Mehmet Onurlu</span><br><span data-l>with Claude.</span></div>
+</aside>
+<main>
+  <div class="langs" id="langs"><span class="lg">Language · Dil</span><button data-lang="en" onclick="setLang('en')">English</button><button data-lang="tr" onclick="setLang('tr')">Türkçe</button></div>
+  <section class="page on" data-p="0">
+    <div class="kicker" id="kick" data-l>Welcome to setup</div>
+    <h1 id="wTitle" data-lh>A harbor for<br>all your games</h1>
+    <p class="sub" id="wSub" data-l>SaveHarbor finds all your games (Steam, Epic, EA, GOG, standalone), lays them out like an album, protects your saves and lets you play together with your friends.</p>
+    <div class="feat">
+      <div class="f"><svg viewBox="0 0 24 24"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg><div><b data-l>Automatic library</b><span data-l>Recognizes your games and fetches their covers and info.</span></div></div>
+      <div class="f"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v5.4l4 2.4-.8 1.3L11 13V7z"/></svg><div><b data-l>Play time</b><span data-l>Tracks how long you play each game, wherever you launch it from.</span></div></div>
+      <div class="f"><svg viewBox="0 0 24 24"><path d="M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM1 20c0-3.3 3.1-6 7-6s7 2.7 7 6v1H1zm15.5-5.9c3.6.2 6.5 2.6 6.5 5.6V21h-6v-1c0-2.2-.9-4.2-2.4-5.6.6-.2 1.2-.3 1.9-.3z"/></svg><div><b data-l>Play Together</b><span data-l>Play LAN games with a friend as if you were on the same network.</span></div></div>
+      <div class="f"><svg viewBox="0 0 24 24"><path d="M19 18H7a5 5 0 0 1-.9-9.9A6 6 0 0 1 17.6 9 4.5 4.5 0 0 1 19 18z"/></svg><div><b data-l>Google Drive cloud saves</b><span data-l>Uploads your save to your Drive when a game closes, and brings it back even years later.</span></div></div>
+    </div>
+    <div class="foot"><button class="ghost" onclick="finishSetup(false)" data-l>Cancel</button><button onclick="go(firstAfterWelcome())" data-l>Next</button></div>
+  </section>
+
+  <section class="page" data-p="1">
+    <div class="kicker" data-l>Your library</div>
+    <h1 data-l>How should your library be built?</h1>
+    <p class="sub" data-l>SaveHarbor finds the games on your PC either way. You decide whether they go straight into your library.</p>
+    <div class="libopts">
+      <label class="opt"><input type="radio" name="lib" value="auto"><span class="rd"></span><svg viewBox="0 0 24 24"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg><div><b data-l>Add all games to my library automatically</b><span class="d" data-l>Every game found on your PC goes straight into your library, and games you install later are added as they're found.</span></div></label>
+      <label class="opt"><input type="radio" name="lib" value="manual" checked><span class="rd"></span><svg viewBox="0 0 24 24"><path d="M4 4h10v2H4zM4 9h10v2H4zM4 14h6v2H4zM17 13h2v4h4v2h-4v4h-2v-4h-4v-2h4z"/></svg><div><b><span data-l>I'll build my library myself</span><span class="rec" data-l>Recommended</span></b><span class="d" data-l>Found games wait in a list and you add only the ones you want. Nothing lands in your library on its own.</span></div></label>
+    </div>
+    <div class="libnote" data-l>You can change this later in Settings → Game folders.</div>
+    <div class="foot"><button class="ghost" onclick="go(0)" data-l>Back</button><button onclick="go(2)" data-l>Next</button></div>
+  </section>
+
+  <section class="page" data-p="2">
+    <div class="kicker" data-l>Setup options</div>
+    <h1 data-l>Where should it go?</h1>
+    <p class="sub" data-l>SaveHarbor installs just for your user account. Administrator permission is asked only once, for Play Together.</p>
+    <div class="lbl" data-l>Install folder</div>
+    <div class="path"><div id="dir"></div><button class="ghost" onclick="changeDir()" data-l>Change</button></div>
+    <label class="chk"><input type="checkbox" id="oDesk" checked><span class="bx"></span><div><b data-l>Create a desktop shortcut</b></div></label>
+    <label class="chk"><input type="checkbox" id="oAuto" checked><span class="bx"></span><div><b data-l>Start in the background when Windows starts</b><small data-l>Runs quietly in the system tray so it never misses your play time or saves. You can turn this off later in Settings.</small></div></label>
+    <label class="chk" id="netRow"><input type="checkbox" id="oNet" checked><span class="bx"></span><div><b id="netT" data-l>Install the Play Together component</b><small id="netS" data-l>A small Windows service for playing with friends over a virtual LAN. Windows asks for permission once while it installs (a yellow window saying "unknown publisher" is normal). It isn't asked again for updates.</small></div></label>
+    <div class="foot"><button class="ghost" onclick="go(info && info.existing ? 0 : 1)" data-l>Back</button><button class="wide" id="bInstall" onclick="startInstall()" data-l>Install</button></div>
+  </section>
+
+  <section class="page" data-p="3">
+    <div class="kicker" data-l>Installing</div>
+    <h1 data-l>Coming into harbor</h1>
+    <p class="sub" data-l>This takes a few seconds.</p>
+    <div class="prog"><div class="bar"><i id="bar"></i></div><div class="ptxt"><span id="ptxt" data-l>Preparing…</span><span id="ppct">0%</span></div></div>
+    <div class="log" id="log"></div>
+    <div class="err" id="err"></div>
+    <div class="foot"><button class="ghost" id="bClose" onclick="finishSetup(false)" style="display:none" data-l>Close</button></div>
+  </section>
+
+  <section class="page" data-p="4">
+    <div class="fin">
+      <div class="big"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+      <div class="kicker" data-l>Ready</div>
+      <h1 id="dTitle" data-l>SaveHarbor is installed</h1>
+      <p class="sub" style="margin:0" id="dSub" data-l>Open it from the Start menu or the desktop icon. On first launch it scans your PC to find your games.</p>
+      <div class="tip" data-lh><b>For cloud saves:</b> connect your Google account in the app under <b>Settings → Google Drive</b>. Your saves upload to your Drive as games close.</div>
+    </div>
+    <div class="foot"><label class="chk"><input type="checkbox" id="oLaunch" checked><span class="bx"></span><div><b data-l>Start SaveHarbor now</b></div></label><button class="wide" onclick="finishSetup(document.getElementById('oLaunch').checked)" data-l>Finish</button></div>
+  </section>
+</main>
+<script>
+  let dir = '', lang = 'en', info = null;
+  const TR = /*TR*/{
+"SaveHarbor Setup": "SaveHarbor Kurulumu",
+"Version {0}": "Sürüm {0}",
+"Update the Play Together component": "Birlikte Oyna bileşenini güncelle",
+"Installed version v{0}. Windows asks for permission once to update it.": "Kurulu sürüm v{0}. Güncellemek için Windows bir kez izin sorar.",
+"v{0} installed": "v{0} kurulu",
+"SaveHarbor<br>will be updated": "SaveHarbor<br>güncellenecek",
+"It's already installed on your PC. Your play times, settings, save backups and Google connection are kept.": "Bilgisayarında zaten kurulu. Oyun sürelerin, ayarların, save yedeklerin ve Google bağlantın korunur.",
+"Update": "Güncelle",
+"SaveHarbor is updated": "SaveHarbor güncellendi",
+"Setup couldn't finish: ": "Kurulum tamamlanamadı: ",
+"Ready": "Hazır",
+"SaveHarbor is installed": "SaveHarbor kuruldu",
+"Open it from the Start menu or the desktop icon. On first launch it scans your PC to find your games.": "Başlat menüsünden ya da masaüstündeki simgeden açabilirsin. İlk açılışta bilgisayarını tarayıp oyunlarını bulacak.",
+"<b>For cloud saves:</b> connect your Google account in the app under <b>Settings → Google Drive</b>. Your saves upload to your Drive as games close.": "<b>Bulut save için:</b> uygulamada <b>Ayarlar → Google Drive</b> bölümünden Google hesabını bağla. Oyun kapandıkça save'lerin Drive'ına yüklenir.",
+"Start SaveHarbor now": "SaveHarbor'u şimdi başlat",
+"Finish": "Bitir",
+"Installing": "Kuruluyor",
+"Coming into harbor": "Limana yanaşılıyor",
+"This takes a few seconds.": "Birkaç saniye sürer.",
+"Preparing…": "Hazırlanıyor…",
+"Close": "Kapat",
+"Setup options": "Kurulum ayarları",
+"Where should it go?": "Nereye kuralım?",
+"SaveHarbor installs just for your user account. Administrator permission is asked only once, for Play Together.": "SaveHarbor yalnızca senin kullanıcı hesabına kurulur. Yönetici izni sadece Birlikte Oyna için, bir kez sorulur.",
+"Install folder": "Kurulum klasörü",
+"Change": "Değiştir",
+"Create a desktop shortcut": "Masaüstüne kısayol oluştur",
+"Start in the background when Windows starts": "Windows açılınca arka planda başlat",
+"Runs quietly in the system tray so it never misses your play time or saves. You can turn this off later in Settings.": "Sistem tepsisinde sessizce çalışır; oynama süreni ve save'lerini kaçırmaz. Sonradan Ayarlar'dan kapatabilirsin.",
+"Install the Play Together component": "Birlikte Oyna bileşenini kur",
+"A small Windows service for playing with friends over a virtual LAN. Windows asks for permission once while it installs (a yellow window saying \"unknown publisher\" is normal). It isn't asked again for updates.": "Arkadaşınla sanal LAN üzerinden oynamak için küçük bir Windows servisi. Kurulurken Windows bir kez izin sorar (sarı pencerede \"bilinmeyen yayıncı\" yazması normal). Güncellemelerde bir daha sorulmaz.",
+"Back": "Geri",
+"Install": "Kur",
+"Welcome to setup": "Kuruluma hoş geldin",
+"A harbor for<br>all your games": "Öksüz oyunlarına<br>bir liman",
+"SaveHarbor finds all your games (Steam, Epic, EA, GOG, standalone), lays them out like an album, protects your saves and lets you play together with your friends.": "SaveHarbor bütün oyunlarını (Steam, Epic, EA, GOG, bağımsız) bulur, albüm gibi dizer, save'lerini korur ve arkadaşlarınla birlikte oynatır.",
+"Automatic library": "Otomatik kütüphane",
+"Recognizes your games and fetches their covers and info.": "Oyunlarını tanır; kapaklarını ve bilgilerini getirir.",
+"Play time": "Oynama süresi",
+"Tracks how long you play each game, wherever you launch it from.": "Hangi oyunu ne kadar oynadığını tutar; oyunu nereden açarsan aç.",
+"Play Together": "Birlikte Oyna",
+"Play LAN games with a friend as if you were on the same network.": "LAN oyunlarında arkadaşınla aynı ağdaymış gibi oyna.",
+"Google Drive cloud saves": "Google Drive bulut save",
+"Uploads your save to your Drive when a game closes, and brings it back even years later.": "Oyun kapanınca save'ini Drive'ına yükler; yıllar sonra bile geri getirir.",
+"Cancel": "İptal",
+"Next": "İleri",
+"Library, cloud saves and Play Together for all your games": "Bütün oyunların için kütüphane, bulut save ve birlikte oyna",
+"Welcome": "Hoş geldin",
+"Library": "Kütüphane",
+"Your library": "Kütüphanen",
+"How should your library be built?": "Kütüphanen nasıl oluşsun?",
+"SaveHarbor finds the games on your PC either way. You decide whether they go straight into your library.": "SaveHarbor her iki durumda da bilgisayarındaki oyunları bulur. Kütüphanene doğrudan girip girmeyeceklerine sen karar verirsin.",
+"Add all games to my library automatically": "Tüm oyunları otomatik olarak kütüphaneme ekle",
+"Every game found on your PC goes straight into your library, and games you install later are added as they're found.": "Bilgisayarında bulunan her oyun doğrudan kütüphanene girer; sonradan kurduğun oyunlar da bulundukça eklenir.",
+"I'll build my library myself": "Kütüphanemi ben oluşturacağım",
+"Recommended": "Önerilen",
+"Found games wait in a list and you add only the ones you want. Nothing lands in your library on its own.": "Bulunan oyunlar bir listede bekler, sen sadece istediklerini eklersin. Kütüphanene kendiliğinden hiçbir şey girmez.",
+"You can change this later in Settings → Game folders.": "Bunu sonradan Ayarlar → Oyun klasörleri bölümünden değiştirebilirsin.",
+"Open it from the Start menu or the desktop icon. On first launch it scans your PC and lists the games it finds; you choose which ones go in your library.": "Başlat menüsünden ya da masaüstündeki simgeden açabilirsin. İlk açılışta bilgisayarını tarayıp bulduğu oyunları listeler; hangilerinin kütüphanene gireceğini sen seçersin.",
+"Options": "Ayarlar",
+"Installation": "Kurulum",
+"Done": "Bitti",
+"Made by Mehmet Onurlu": "Mehmet Onurlu tarafından",
+"with Claude.": "Claude ile yapıldı."
+}/*END*/;
+  const tx = (s, ...a) => { let r = lang === 'tr' && TR[s] !== undefined ? TR[s] : s; a.forEach((v, i) => { r = r.replace('{' + i + '}', v); }); return r; };
+  const $ = (id) => document.getElementById(id);
+  // Every translatable element keeps its English text in data-en, so the language can be switched back and forth.
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-l]').forEach((el) => { if (el.dataset.en === undefined) el.dataset.en = el.textContent.trim(); el.textContent = tx(el.dataset.en); });
+    document.querySelectorAll('[data-lh]').forEach((el) => { if (el.dataset.en === undefined) el.dataset.en = el.innerHTML.trim(); el.innerHTML = tx(el.dataset.en); });
+    document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+    document.title = tx("SaveHarbor Setup");
+    if (info) fillInfo();
+  }
+  function setLang(l) { lang = l === 'tr' ? 'tr' : 'en'; applyLang(); window.setLanguage(lang); }
+  // The library choice is for new installs; an update keeps the library and its setting as they are.
+  const firstAfterWelcome = () => (info && info.existing ? 2 : 1);
+  const libChoice = () => { const r = document.querySelector('input[name="lib"]:checked'); return r ? r.value : 'manual'; };
+  function go(n) {
+    document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', +p.dataset.p === n));
+    document.querySelectorAll('.st').forEach((s) => { const i = +s.dataset.s; s.classList.toggle('on', i === n); s.classList.toggle('done', i < n); });
+    $('langs').style.display = n === 0 ? '' : 'none';
+  }
+  function fillInfo() {
+    $('ver').textContent = tx("Version {0}", info.version);
+    if (info.net === 'current') {
+      $('netRow').style.display = 'none';
+    } else if (info.net === 'update') {
+      $('netT').textContent = tx("Update the Play Together component");
+      $('netS').textContent = tx("Installed version v{0}. Windows asks for permission once to update it.", info.netVer);
+    }
+    if (info.existing) {
+      $('stLib').style.display = 'none';
+      document.querySelectorAll('.st').forEach((s, i, all) => { const vis = [...all].filter((x) => x.style.display !== 'none'); const k = vis.indexOf(s); if (k >= 0) s.querySelector('i').textContent = k + 1; });
+      $('kick').textContent = tx("v{0} installed", info.existing);
+      $('wTitle').innerHTML = tx("SaveHarbor<br>will be updated");
+      $('wSub').textContent = tx("It's already installed on your PC. Your play times, settings, save backups and Google connection are kept.");
+      $('bInstall').textContent = tx("Update");
+      $('dTitle').textContent = tx("SaveHarbor is updated");
+    }
+  }
+  async function init() {
+    info = await window.setupInfo();
+    dir = info.dir;
+    $('dir').textContent = dir;
+    lang = info.lang === 'tr' ? 'tr' : 'en';
+    applyLang();
+  }
+  // Inline onclick="pickDir(dir)" would read the button's own "dir" attribute (""), not the variable,
+  // so the folder picker opened in setup's working folder instead of the current install folder.
+  function changeDir() { window.pickDir(dir); }
+  function onPicked(p) { if (p) { dir = p; $('dir').textContent = dir; } }
+  function startInstall() {
+    $('bInstall').disabled = true;
+    go(3);
+    const library = info && info.existing ? '' : libChoice();
+    if (library === 'manual') { $('dSub').dataset.en = "Open it from the Start menu or the desktop icon. On first launch it scans your PC and lists the games it finds; you choose which ones go in your library."; applyLang(); }
+    window.install({ dir, desktop: $('oDesk').checked, autostart: $('oAuto').checked, net: $('oNet').checked, lang, library });
+  }
+  // Called from Go
+  function setProgress(pct, text) { $('bar').style.width = pct + '%'; $('ppct').textContent = Math.round(pct) + '%'; if (text) $('ptxt').textContent = text; }
+  function logStep(id, text, state) {
+    let el = document.getElementById('l_' + id);
+    if (!el) { el = document.createElement('div'); el.id = 'l_' + id; $('log').appendChild(el); }
+    el.className = state; el.textContent = text;
+  }
+  function installDone() { setTimeout(() => go(4), 500); }
+  function installFailed(msg) {
+    $('err').style.display = 'block';
+    $('err').textContent = tx("Setup couldn't finish: ") + msg;
+    $('bClose').style.display = '';
+  }
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('keydown', (e) => { if (e.key === 'F5' || (e.ctrlKey && /^[rpfus]$/i.test(e.key))) e.preventDefault(); });
+  init();
+</script>
+</body>
+</html>
