@@ -1,0 +1,5 @@
+SaveHarbor güncelleme imzası
+alg: ed25519
+version: 0.9.5
+sha256: be8b0cefa6e1ef2ec70d8912bf948b543a344174c8ec20bcca240ce376776797
+sig: 6FL6yhPWWmG36dgxJEQI4IcsCucfNv4Hh/kHKWJ8Dwh/jGyB0grmvh89Fe98s2i4+KK3IruNJKlgMvibg5LeCQ==
