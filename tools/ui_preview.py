@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+# SaveHarbor — Copyright (C) 2026 Mehmet Onurlu
+# https://github.com/mehmetonurlu/saveharbor
+# SPDX-License-Identifier: GPL-3.0-only
+# Licensed under the GNU GPL v3 with additional terms (attribution to Mehmet Onurlu
+# and SaveHarbor; no use of the SaveHarbor name or logo). See LICENSE and ADDITIONAL-TERMS.md.
+"""UI preview server (for development).
+
+Opens the interface in a browser with fake data, no Windows needed:
+    python tools/ui_preview.py      ->  http://127.0.0.1:47900/?t=x   (Turkish: &lang=tr)
+Images are abstract placeholders drawn with Pillow (not real game art).
+"""
+import io
+import json
+import os
+import random
+import sys
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WEB = os.path.join(ROOT, "cmd", "saveharbor", "web")
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 47900
+
+now = datetime.now(timezone.utc)
+iso = lambda d: d.isoformat().replace("+00:00", "Z")
+ZERO = "0001-01-01T00:00:00Z"
+
+
+def game(i, name, src, play, last, imgs, rules=1, cloud=0, **kw):
+    g = dict(id="g%02d" % i, name=name, nameSource="steam", installDir="D:\\GOG Games\\" + name,
+             exe="D:\\GOG Games\\%s\\%s.exe" % (name, name.split(":")[0].replace(" ", "")), args="", source=src,
+             description="", developers=[], publishers=[], genres=[], release="", metacritic=0,
+             images={k: True for k in imgs}, imgRev=1, metaSource="steam" if imgs else "",
+             playSeconds=play, lastPlayed=iso(now - last) if last is not None else ZERO,
+             addedAt=iso(now - timedelta(days=30 - i)), store={"gog": "gog"}.get(src, ""), launchUri="", playSource="", cloudRestore=False, favorite=False, hidden=False, missing=False,
+             saveRules=["<home>/Saved Games/X"] * rules, userRules=[], ignoredRules=[], saveRulesSource="db",
+             manifestName=name, autoBackup=True, lastBackupAt=iso(now - timedelta(hours=3)) if rules else ZERO,
+             lastBackupHash="", lastBackupFile="", pendingUpload=False,
+             lastUploadAt=iso(now - timedelta(hours=3)) if cloud else ZERO, cloudCount=cloud,
+             cloudLatest=ZERO, cloudChecked=ZERO, modFolders=["archive\\pc\\mod"] if i == 1 else [])
+    g.setdefault("store", "")
+    g.update(kw)
+    return g
+
+
+GAMES = [
+    game(1, "Cyberpunk 2077", "gog", 312 * 3600 + 1200, timedelta(hours=20), ["cover", "hero", "logo", "header"], cloud=4,
+         developers=["CD PROJEKT RED"], publishers=["CD PROJEKT RED"], genres=["RPG"], release="10 Ara 2020", metacritic=86,
+         description="Cyberpunk 2077, güç, lüks ve vücut modifikasyonuna takıntılı bir megalopol olan Night City'de geçen açık dünya bir aksiyon-macera RPG'sidir.",
+         favorite=True),
+    game(2, "The Witcher 3: Wild Hunt", "steam", 141 * 3600, timedelta(days=3), ["cover", "hero", "header"], cloud=2, store="steam", launchUri="steam://rungameid/292030", playSource="steam"),
+    game(3, "Hollow Knight", "steam", 38 * 3600 + 600, timedelta(days=9), ["cover", "header"], cloud=1, pendingUpload=True, store="steam", playSource="steam"),
+    game(4, "Disco Elysium", "epic", 22 * 3600, timedelta(days=40), ["cover", "header"], store="epic"),
+    game(5, "Stardew Valley", "folder", 0, None, ["icon"], rules=0),
+    game(6, "Kendi Oyunum", "manual", 1500, None, [], rules=0),
+    game(7, "Baldur's Gate 3", "steam", 95 * 3600, timedelta(days=14), ["cover", "header"], cloud=3, store="steam", playSource="steam", cloudRestore=True),
+    game(9, "Star Wars Jedi: Survivor", "registry", 31 * 3600, timedelta(days=60), ["cover"], store="ea"),
+    game(10, "Assassin's Creed Mirage", "ubisoft", 18 * 3600, timedelta(days=90), ["cover"], store="ubisoft"),
+    game(8, "Frostpunk", "gog", 12 * 3600, None, ["cover"], missing=True),
+]
+if "conflict" in sys.argv:  # 0.9.1: Drive'da başka bilgisayardan daha yeni save
+    GAMES[0]["conflict"] = dict(id="c9", name="Cyberpunk 2077_2026-12-05_22-10-04.zip", created=iso(now - timedelta(hours=5)), machine="DESKTOP-SALON",
+                                size=47_000_000, hash="h9", localAt=iso(now - timedelta(minutes=40)), found=iso(now), notified=True)
+STATE = dict(games=GAMES, settings=dict(libraryFolders=["D:\\Oyunlar"], keepBackups=10, autoBackup=True,
+             checkCloudBeforePlay=True, onlineMeta=True, maxBackupMB=1024, googleClientId="", googleClientSecret="",
+             trayHintShown=False, closeToTray=True, liveBackup=True, welcomeShown="welcome" not in sys.argv, manifestUpdated=iso(now - timedelta(days=2))),
+             google=dict(configured=True, embedded=True, signedIn="out" not in sys.argv, driveOk="nodrive" not in sys.argv, email="mehmet@example.com", name="Mehmet Onurlu", photo="", folder="SaveHarbor-Don't Delete"),
+             profile=dict(sub="1", email="mehmet@example.com", name="Mehmet Onurlu", given="Mehmet", photoUrl="", photoRev=0,
+                          created=iso(now - timedelta(days=12)), lastLogin=iso(now), logins=3),
+             rev=1, version="0.9.2", stores={"steam": "Steam", "epic": "Epic Games", "ea": "EA", "ubisoft": "Ubisoft", "gog": "GOG", "battlenet": "Battle.net", "xbox": "Xbox", "riot": "Riot Games"}, manifest=dict(count=19873, updated=iso(now - timedelta(days=2))), autostart=True,
+             dataDir="C:\\Users\\Mehmet\\AppData\\Roaming\\SaveHarbor",
+             launch="archive" if "archive" in sys.argv else "portable" if "portable" in sys.argv else "installed",  # 0.8.2
+             setupUrl="https://github.com/mehmetonurlu/saveharbor/releases/latest/download/SaveHarbor-Setup.exe",
+             crash=dict(file="crash-2026-12-05_23-11-02.txt", at=iso(now - timedelta(hours=4)), summary="panic: runtime error: index out of range [3] with length 3") if "crash" in sys.argv else None,
+             sentry="sentry" in sys.argv)
+# 0.9.3: "manual" = the user builds the library (found games wait under "Add game"); "empty" = no games yet.
+FOUND = [dict(id="f1", name="Baldur's Gate 3", store="steam", dir="D:\\SteamLibrary\\steamapps\\common\\Baldurs Gate 3"),
+         dict(id="f2", name="Hades II", store="epic", dir="C:\\Program Files\\Epic Games\\Hades2"),
+         dict(id="f3", name="Disco Elysium", store="gog", dir="C:\\GOG Games\\Disco Elysium"),
+         dict(id="f4", name="Hollow Knight", store="", dir="D:\\Oyunlar\\Hollow Knight"),
+         dict(id="f5", name="Forza Horizon 5", store="xbox", dir="C:\\XboxGames\\Forza Horizon 5\\Content")] if "manual" in sys.argv else []
+if "manual" in sys.argv:
+    STATE["settings"]["libraryMode"] = "manual"
+if "empty" in sys.argv:
+    STATE["games"] = []
+STATE["found"] = len(FOUND)
+REMOVED = [dict(dir="C:\\Program Files\\Adobe\\Adobe Photoshop 2024", name="Adobe Photoshop 2024"), dict(dir="D:\\SteamLibrary\\steamapps\\common\\Blender", name="Blender")]
+
+PALETTES = [((200, 30, 50), (20, 220, 230)), ((40, 60, 90), (200, 170, 90)), ((20, 30, 60), (120, 160, 220)),
+            ((90, 40, 30), (230, 140, 60)), ((30, 80, 40), (200, 220, 120)), ((60, 20, 70), (230, 90, 160))]
+
+
+def make_image(gid, kind):
+    from PIL import Image, ImageDraw, ImageFilter
+    random.seed(gid + kind)
+    a, b = PALETTES[int(gid[1:]) % len(PALETTES)]
+    size = {"cover": (600, 900), "hero": (1920, 620), "header": (460, 215), "logo": (640, 200), "icon": (64, 64)}[kind]
+    if kind == "logo":
+        im = Image.new("RGBA", size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 60, 520, 140], fill=(*b, 255))
+        d.rectangle([0, 150, 380, 170], fill=(*a, 255))
+    elif kind == "icon":
+        im = Image.new("RGBA", size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.ellipse([6, 6, 58, 58], fill=(*b, 255))
+        d.rectangle([24, 20, 40, 44], fill=(*a, 255))
+    else:
+        im = Image.new("RGB", size)
+        d = ImageDraw.Draw(im)
+        w, h = size
+        for y in range(h):
+            t = y / h
+            d.line([(0, y), (w, y)], fill=tuple(int(a[i] * (1 - t) * 0.6 + 10 * t) for i in range(3)))
+        for _ in range(18):
+            x, y, r = random.randint(0, w), random.randint(0, h), random.randint(w // 20, w // 4)
+            c = tuple(min(255, int(v * random.uniform(0.4, 1.1))) for v in (b if random.random() > .5 else a))
+            d.ellipse([x - r, y - r, x + r, y + r], fill=c)
+        im = im.filter(ImageFilter.GaussianBlur(radius=max(4, w // 60)))
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def detail(gid):
+    g = next(x for x in GAMES if x["id"] == gid)
+    rules = [dict(rule=r, source="db", ignored=False, display="C:\\Users\\Mehmet\\Saved Games\\CD Projekt Red\\Cyberpunk 2077",
+                  resolved=["C:\\Users\\Mehmet\\Saved Games\\CD Projekt Red\\Cyberpunk 2077"]) for r in g["saveRules"]]
+    reasons = ["geri-yukleme-oncesi", "oyun-ici", "auto", "oyun-ici", "auto", "manual"] if "undo" in sys.argv else ["oyun-ici", "auto", "oyun-ici", "auto", "manual", "auto"]
+    backups = [dict(name="b%d.zip" % i, created=iso(now - timedelta(days=(i // 2) * 2 + (1 if i > 3 else 0), hours=1 + i * 2, minutes=13 * i)), size=48_000_000 - i * 900_000,
+                    files=212, reason=reasons[i], hash="h%d" % i if i < 3 else "", machine="LAPTOP-OFIS", play=g["playSeconds"] - i * 9000, shot=i != 2)
+               for i in range(6)] if g["saveRules"] else []
+    return dict(game=g, rules=rules, backups=backups, local=dict(files=214, size=49_100_000, newest=iso(now - timedelta(hours=20))),
+                watch=dict(active="run" in sys.argv and gid == "g07", dirs=2))
+
+
+def compare(gid):
+    g = next(x for x in GAMES if x["id"] == gid)
+    if not g["saveRules"]:
+        return dict(signedIn=True, hasRules=False, state="none", localFiles=0, localNewest=ZERO)
+    if not g["cloudCount"]:
+        return dict(signedIn=True, hasRules=True, state="none", localFiles=12, localNewest=iso(now - timedelta(days=1)))
+    state = {"g01": "cloudNewer", "g02": "same", "g03": "localNewer"}.get(gid, "cloudNewer")
+    latest = dict(id="c0", name=g["name"] + "_2026-12-03.zip", created=iso(now - timedelta(hours=2)), size=47_000_000, hash="", machine="LAPTOP-OFIS")
+    return dict(signedIn=True, hasRules=True, latest=latest, localFiles=214, localNewest=iso(now - timedelta(hours=20 if state != "localNewer" else 0, minutes=10)), state=state)
+
+
+ms = lambda d: int((now - d).timestamp() * 1000)
+ME = "uMehmet"
+FRIENDS = [
+    dict(uid="uAhmet", name="Ahmet Kaya", photo="", since=ms(timedelta(days=40)), state="game", game="Cyberpunk 2077", appId=1091500, gameSince=ms(timedelta(minutes=72)), lastSeen=ms(timedelta(minutes=1))),
+    dict(uid="uAyse", name="Ayşe Demir", photo="", since=ms(timedelta(days=12)), state="online", game="", appId=0, gameSince=0, lastSeen=ms(timedelta(minutes=2))),
+    dict(uid="uCan", name="Can Yıldız", photo="", since=ms(timedelta(days=5)), state="game", game="Albion Online", appId=761890, gameSince=ms(timedelta(minutes=8)), lastSeen=ms(timedelta(minutes=1))),
+    dict(uid="uBurak", name="Burak", photo="", since=ms(timedelta(days=90)), state="offline", game="", appId=0, gameSince=0, lastSeen=ms(timedelta(hours=2))),
+    dict(uid="uZeynep", name="Zeynep", photo="", since=ms(timedelta(days=3)), state="offline", game="", appId=0, gameSince=0, lastSeen=0),
+]
+# Birlikte Oyna (0.8.0) senaryoları: "coop" (davet edilebilir), "coop-invite", "coop-on", "coop-relay", "coop-failed", "overlay"
+COOP_ARGS = [a for a in sys.argv if a.startswith("coop") or a == "overlay"]
+if COOP_ARGS:
+    FRIENDS.insert(0, dict(uid="uDeniz", name="Deniz Arslan", photo="", since=ms(timedelta(days=20)), state="game", game="Divinity: Original Sin 2",
+                           appId=435150, gameSince=ms(timedelta(minutes=12)), lastSeen=ms(timedelta(minutes=1)), gameKey="divinity original sin 2", lan="1", store="gog"))
+SID = "0123456789abcdef0123456789abcdef"
+COOP_SESS = []
+if "coop-invite" in sys.argv:
+    COOP_SESS = [dict(sid=SID, host=False, hostUid="uDeniz", hostName="Deniz Arslan", game="divinity original sin 2", gameName="Divinity: Original Sin 2",
+                      state="pending", at=int(datetime.now(timezone.utc).timestamp() * 1000) - 25000, peers=[])]
+for k, st, path, err in (("coop-on", "connected", "stun", ""), ("coop-relay", "connected", "relay", ""),
+                         ("coop-failed", "failed", "", "Doğrudan bağlantı kurulamadı ve röle sunucusu yok (iki taraf da sıkı NAT arkasında olabilir).")):
+    if k in sys.argv or ("overlay" in sys.argv and k == "coop-on"):
+        COOP_SESS = [dict(sid=SID, host=True, hostUid=ME, hostName="Mehmet Onurlu", game="divinity original sin 2", gameName="Divinity: Original Sin 2",
+                          state="active", at=ms(timedelta(minutes=3)), peers=[dict(uid="uDeniz", name="Deniz Arslan", state=st, path=path,
+                          rttMs=0 if err else (38 if path == "stun" else 71), ip="10.77.142.9", error=err)])]
+COOP = dict(rev=1, view=dict(installed=True, myIp="10.77.23.188", nat="orta", sessions=COOP_SESS),
+            game=dict(key="divinity original sin 2", name="Divinity: Original Sin 2", lan="1", store="gog") if COOP_ARGS else dict(key="", name="", lan="", store=""),
+            friends={"uDeniz": dict(ok=True), "uAhmet": dict(ok=False, reason="Aynı oyunu oynamıyorsunuz."), "uCan": dict(ok=False, reason="Aynı oyunu oynamıyorsunuz.")},
+            overlayKey="shift+tab", overlaySetting="auto", hotkey="shift+tab" if "overlay" in sys.argv else "", overlay="overlay" in sys.argv, installed=True)
+DM = "dm-uAhmet-uMehmet"
+GRP = "g-OKx3cJ1mA0bq3zP9tW8e"
+SOCIAL = dict(state="online", ready=True, uid=ME, name="Mehmet Onurlu", photo="", code="7K2QMX", invisible=False, emailFind=True,
+              game="", friends=FRIENDS,
+              incoming=[dict(uid="uEmre", name="Emre Şahin", photo="", at=ms(timedelta(minutes=25)))],
+              outgoing=[dict(uid="uSelin", name="Selin", photo="", at=ms(timedelta(days=1)))],
+              blocked=[], unread=3, requests=1, rev=1,
+              chats=[dict(id=DM, type="d", name="Ahmet Kaya", other="uAhmet", last="akşam Night City'de buluşuyoruz", lastFrom="uAhmet", lastFromName="Ahmet Kaya", at=ms(timedelta(minutes=4)), unread=2),
+                     dict(id=GRP, type="g", name="Gece Ekibi", other="", last="ben 10'da girerim", lastFrom="uCan", lastFromName="Can Yıldız", at=ms(timedelta(hours=1)), unread=1),
+                     dict(id="dm-uAyse-uMehmet", type="d", name="Ayşe Demir", other="uAyse", last="tamamdır", lastFrom=ME, lastFromName="Mehmet Onurlu", at=ms(timedelta(days=1)), unread=0)],
+              configured=True, embedded=True, signedIn="out" not in sys.argv, notifyGame=True, notifyMsg=True, notifySound=True, inGame="show")
+if "nofriends" in sys.argv:
+    SOCIAL.update(friends=[], chats=[], incoming=[], outgoing=[], unread=0, requests=0)
+MSGS = {
+    DM: [dict(id="m%02d" % i, **m) for i, m in enumerate([
+        dict(**{"from": "uAhmet"}, fromName="Ahmet Kaya", photo="", text="selam! akşam boş musun?", at=ms(timedelta(days=1, minutes=30))),
+        dict(**{"from": ME}, fromName="Mehmet Onurlu", photo="", text="iş 6'da bitiyor, sonra evdeyim", at=ms(timedelta(days=1, minutes=28))),
+        dict(**{"from": "uAhmet"}, fromName="Ahmet Kaya", photo="", text="süper, Phantom Liberty'ye başladım\nsave'i SaveHarbor'a yedekledim bu arada 😄", at=ms(timedelta(minutes=6))),
+        dict(**{"from": "uAhmet"}, fromName="Ahmet Kaya", photo="", text="akşam Night City'de buluşuyoruz", at=ms(timedelta(minutes=4))),
+    ])],
+    GRP: [dict(id="g%02d" % i, **m) for i, m in enumerate([
+        dict(**{"from": ME}, fromName="Mehmet Onurlu", photo="", text="Mehmet Onurlu grubu kurdu.", at=ms(timedelta(hours=3)), sys=True),
+        dict(**{"from": "uAyse"}, fromName="Ayşe Demir", photo="", text="bu akşam dungeon var mı?", at=ms(timedelta(hours=2))),
+        dict(**{"from": "uCan"}, fromName="Can Yıldız", photo="", text="var, set hazır", at=ms(timedelta(hours=1, minutes=5))),
+        dict(**{"from": "uCan"}, fromName="Can Yıldız", photo="", text="ben 10'da girerim", at=ms(timedelta(hours=1))),
+    ])],
+}
+
+
+# Güncelleme senaryoları: "upd-manual", "upd-ready", "upd-urgent", "upd-dl", "upd-new", "upd-failed"
+NOTES = "- Ayarlar'a **Güncellemeler** bölümü geldi: otomatik ya da manuel\n- Kütüphanede sıralama hatası düzeltildi\n- Arkadaş listesinde çevrimiçi durumu daha hızlı güncelleniyor"
+AVAIL = dict(version="0.7.7", notes=NOTES, urgent=False, size=4_404_019, published=iso(now - timedelta(hours=2)), page="", skipped=False, bad=False)
+UPD = dict(current="0.9.2", mode="auto", phase="", err="", done=0, total=0, userWants=False, failed="",
+           repo="https://github.com/mehmetonurlu/saveharbor/releases", lastCheck=iso(now - timedelta(minutes=3)),
+           currentNotes="- Güncelleme sistemi: SaveHarbor artık kendini güncelliyor\n- Ayarlar → Güncellemeler: otomatik ya da manuel", gameRunning="run" in sys.argv)
+if "upd-manual" in sys.argv:
+    UPD.update(mode="manual", avail=AVAIL)
+if "upd-ready" in sys.argv:
+    UPD.update(avail=AVAIL, phase="ready", ready=dict(version="0.7.7", notes=NOTES, urgent=False, size=4_404_019))
+if "upd-urgent" in sys.argv:
+    un = "- Drive'a save yüklerken bazı dosyaların atlanmasına yol açan hata düzeltildi"
+    UPD.update(avail=dict(AVAIL, urgent=True, notes=un, version="0.7.7"), phase="ready", ready=dict(version="0.7.7", notes=un, urgent=True, size=4_410_112))
+if "upd-dl" in sys.argv:
+    UPD.update(mode="manual", avail=AVAIL, phase="downloading", userWants=True, done=1_900_000, total=4_404_019)
+if "upd-new" in sys.argv:
+    UPD.update(justUpdated=dict(**{"from": "0.6.0"}, notes=UPD["currentNotes"]))
+if "upd-failed" in sys.argv:
+    UPD.update(failed="0.7.7")
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body, ctype="application/json"):
+        if not isinstance(body, (bytes, bytearray)):
+            body = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        p = self.path.split("?")[0]
+        if p.startswith("/shot/"):  # 0.9.1: zaman çizelgesi küçük resmi
+            _, _, gid, name = p.split("/")
+            return self.send(200, make_image("g0" + str(int(name[1]) + 1), "hero"), "image/png")
+        if p == "/api/removed":
+            return self.send(200, REMOVED)
+        if p == "/api/found":
+            return self.send(200, FOUND)
+        if p.startswith("/img/"):
+            _, _, gid, kind = p.split("/")
+            return self.send(200, make_image(gid, kind), "image/png")
+        if p == "/api/state":
+            return self.send(200, STATE)
+        if p == "/api/status":
+            return self.send(200, dict(rev=1, running={"g07": 4380} if "run" in sys.argv else {}, runExe={"g07": "UnityHelperTool.exe"} if "run" in sys.argv else {}, busy={}, events=[], lastEvent=0, scanning=False, social=1, coop=1, update=UPD))
+        if p == "/api/social":
+            return self.send(200, SOCIAL)
+        if p == "/api/coop":
+            return self.send(200, COOP)
+        if p.startswith("/api/games/") and p.endswith("/lan"):
+            return self.send(200, dict(state="yes", players=4, source="list"))
+        if p.startswith("/api/social/chat/"):
+            cid = p.split("/")[4]
+            return self.send(200, dict(messages=MSGS.get(cid, []), more=False))
+        if p.startswith("/api/social/group/"):
+            return self.send(200, dict(id=GRP, name="Gece Ekibi", owner=ME, members=[
+                dict(uid=ME, name="Mehmet Onurlu", photo=""), dict(uid="uAyse", name="Ayşe Demir", photo=""), dict(uid="uCan", name="Can Yıldız", photo="")]))
+        if p.startswith("/api/games/"):
+            parts = p.split("/")
+            gid = parts[3]
+            if len(parts) == 4:
+                return self.send(200, detail(gid))
+            if parts[4] == "cloud-compare":
+                return self.send(200, compare(gid))
+            if parts[4] == "cloud":
+                cl = [dict(id="c%d" % i, name="Cyberpunk 2077_2026-11-%02d.zip" % (30 - i), created=iso(now - timedelta(days=(i // 2) * 2, hours=1 + i * 2, minutes=13 * i)),
+                           size=47_000_000, hash="h%d" % i, machine="LAPTOP-OFIS", play=0) for i in range(3)]
+                cl.insert(0, dict(id="c9", name="Cyberpunk 2077_2026-12-05.zip", created=iso(now - timedelta(minutes=30)), size=47_100_000, hash="h9", machine="DESKTOP-SALON", play=312 * 3600 + 4000))
+                cl.append(dict(id="c7", name="Cyberpunk 2077_2026-11-20.zip", created=iso(now - timedelta(days=16)), size=46_000_000, hash="h7", machine="DESKTOP-SALON", play=250 * 3600))
+                return self.send(200, dict(signedIn=True, backups=cl))
+            if parts[4] == "mods":
+                return self.send(200, dict(folders=[dict(key="archive\\pc\\mod", path="D:\\GOG Games\\Cyberpunk 2077\\archive\\pc\\mod", exists=True,
+                                      entries=[dict(name="NightCityLights.archive", isDir=False, size=12_400_000, enabled=True, mod=iso(now - timedelta(days=5))),
+                                               dict(name="BetterVehicleHandling.archive", isDir=False, size=820_000, enabled=False, mod=iso(now - timedelta(days=12))),
+                                               dict(name="appearance-menu-mod", isDir=True, size=3_100_000, enabled=True, mod=iso(now - timedelta(days=2)))])],
+                                           suggestions=["r6\\scripts", "bin\\x64\\plugins\\cyber_engine_tweaks\\mods"]))
+        f = os.path.join(WEB, "index.html" if p == "/" else p.lstrip("/"))
+        if os.path.isfile(f):
+            ct = {"html": "text/html; charset=utf-8", "css": "text/css", "js": "application/javascript", "png": "image/png"}[f.rsplit(".", 1)[1]]
+            return self.send(200, open(f, "rb").read(), ct)
+        self.send(404, {"error": "yok"})
+
+    def do_POST(self):
+        if self.path == "/api/update/check":
+            return self.send(200, UPD)
+        if self.path == "/api/update/install":
+            return self.send(200, dict(waiting="game") if UPD["gameRunning"] else dict(restarting=True))
+        if self.path == "/api/social/find":
+            return self.send(200, dict(person=dict(uid="uDeniz", name="Deniz Arslan", photo=""), relation=""))
+        if self.path == "/api/social/dm":
+            return self.send(200, dict(id=DM))
+        if self.path == "/api/coop/diag":
+            return self.send(200, dict(nat="orta", ipv6=True, upnp=False, relay="ok 41ms", conflict="", myIp="10.77.23.188"))
+        if self.path == "/api/coop/invite":
+            return self.send(200, dict(sid=SID))
+        if self.path == "/api/diag/report":
+            rep = "SaveHarbor problem report\n\n- Version: 0.9.2\n- Windows: Windows 11 Pro 24H2 (26100)\n\n## Log (last lines)\n\n```\n[info] Playing Cyberpunk 2077\n```"
+            return self.send(200, dict(report=rep, file="C:\\Users\\<user>\\AppData\\Roaming\\SaveHarbor\\logs\\report.txt", issueUrl="https://github.com/mehmetonurlu/saveharbor/issues/new", sentry=False))
+        self.send(200, {"ok": True, "action": "launch"})
+
+
+if __name__ == "__main__":
+    print("http://127.0.0.1:%d/?t=x" % PORT)
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
