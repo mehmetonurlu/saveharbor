@@ -1,0 +1,12 @@
+dist/
+dev/
+cmd/setup/payload.zip
+
+# güncelleme imza anahtarı ASLA depoya girmez
+*anahtar*.txt
+*.key
+
+# SaveHarbor'un kendi Google/Firebase ayarları depoya girmez (open-source, 0.9.4).
+# Derlemek için *.example.json dosyasını kopyalayıp kendi değerlerini yaz.
+cmd/saveharbor/google_client.json
+cmd/saveharbor/firebase_config.json
