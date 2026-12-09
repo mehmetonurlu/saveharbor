@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "programs": the zip that GitHub Actions uploads with the two
+     SaveHarbor programs. Paste it into SignPath (project → Artifact configurations → slug "programs").
+     version is passed by .github/workflows/release.yml, e.g. 0.9.6.0 -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="SaveHarbor.exe" product-name="SaveHarbor" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="saveharbor-net.exe" product-name="SaveHarbor" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

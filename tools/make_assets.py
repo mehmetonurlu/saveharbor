@@ -278,6 +278,9 @@ def main():
                "SaveHarbor", "SaveHarbor", "SaveHarbor.exe")
     build_syso(os.path.join(ROOT, "cmd", "setup", "rsrc_windows_amd64.syso"), datas,
                "SaveHarbor Setup", "SaveHarborSetup", "SaveHarbor-Setup.exe")
+    # Version info for the Play Together service too: code signing checks product name and version on every signed file.
+    build_syso(os.path.join(ROOT, "cmd", "saveharbor-net", "rsrc_windows_amd64.syso"), datas,
+               "SaveHarbor Play Together service", "saveharbor-net", "saveharbor-net.exe")
     print("ok")
 
 
