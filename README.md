@@ -71,7 +71,7 @@ The full feature list is in **[docs/FEATURES.md](docs/FEATURES.md)**.
 ## Install
 
 1. Download [**SaveHarbor-Setup.exe**](https://github.com/mehmetonurlu/saveharbor/releases/latest/download/SaveHarbor-Setup.exe) and run it. The setup wizard asks for your language and how your library should be built.
-2. The app isn't code-signed yet, so Windows SmartScreen may warn you: click **More info → Run anyway**.
+2. The app isn't code-signed yet, so Windows SmartScreen may warn you: click **More info → Run anyway**. Code signing through SignPath Foundation is being set up; see the [Code signing policy](CODE_SIGNING_POLICY.md).
 3. In SaveHarbor, click **Sign in with Google** to turn on Drive backups and friends. Without signing in, saves are still backed up on your PC.
 
 Installed copies update themselves. Installing over an older version keeps your library, settings and backups.
@@ -99,6 +99,10 @@ build.bat
 The installer appears in `dist\SaveHarbor-Setup.exe`. On Linux or macOS use `./build.sh`. Run the tests with `go test ./internal/...`.
 
 Setting up your own Google and Firebase projects, the folder layout, how it works, working on the UI in a browser and publishing a release: **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**. Release notes: **[docs/CHANGELOG.md](docs/CHANGELOG.md)**.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (being set up). Releases are built from this repository by GitHub Actions and every signing is approved by hand. Committers, reviewers and approvers: [Mehmet Onurlu](https://github.com/mehmetonurlu). What's signed, how and the privacy policy: **[CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)**.
 
 ## Reporting problems
 

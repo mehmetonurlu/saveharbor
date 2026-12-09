@@ -38,6 +38,7 @@ import (
 )
 
 const (
+	privacyURL   = "https://mehmetonurlu.github.io/saveharbor/gizlilik.html"
 	version      = "0.9.5"
 	iconID       = 1
 	uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\SaveHarbor`
@@ -160,6 +161,12 @@ func main() {
 	w.Bind("setLanguage", func(l string) {
 		i18n.Set(l)
 		go w.Dispatch(func() { w.SetTitle(i18n.T("SaveHarbor Setup")) })
+	})
+	w.Bind("openPrivacy", func(l string) {
+		if l != "tr" {
+			l = "en"
+		}
+		_ = winx.ShellOpen(privacyURL + "?lang=" + l)
 	})
 	w.Bind("pickDir", func(cur string) {
 		go func() {

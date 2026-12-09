@@ -9,6 +9,7 @@ keeps its own license, and its license file is kept next to it.
 | Go extended libraries: `golang.org/x/crypto`, `x/net`, `x/sys` (subsets) | `third_party/crypto`, `third_party/net`, `third_party/sys` | BSD-3-Clause, Copyright The Go Authors (+ `PATENTS`) |
 | wireguard-go (subset) | `third_party/wireguard` | MIT, Copyright WireGuard LLC |
 | go-webview2 | `third_party/go-webview2` | MIT, Copyright John Chadwick, portions Serge Zaitsev |
+| Microsoft Edge WebView2 loader (`WebView2Loader.dll`, unmodified binary embedded by go-webview2) | `third_party/go-webview2/webviewloader/sdk` | BSD-3-Clause-style license, Copyright Microsoft Corporation (`sdk/LICENSE.txt`). Combining it with SaveHarbor is allowed by the additional permission in `ADDITIONAL-TERMS.md`. |
 | go-winloader | `third_party/go-winloader` | ISC, Copyright John Chadwick |
 | Wintun Go binding | `third_party/wintun` | SaveHarbor's own minimal binding, written against the API of `wintun.h`. The upstream API license text is included in that folder for reference. |
 | Wintun driver library (`wintun.dll`, unmodified binary) | `assets/wintun` | WireGuard LLC "Prebuilt Binaries License" (`assets/wintun/LICENSE.txt`). Redistributed unmodified, alongside software that uses it only through the `wintun.h` API. Combining it with SaveHarbor is allowed by the additional permission in `ADDITIONAL-TERMS.md`. |

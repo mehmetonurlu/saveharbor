@@ -3,6 +3,11 @@
 [← Back to the README](../README.md)
 
 
+**Next version** — Getting ready for code signing
+- **Privacy summary in setup:** before installing, the setup wizard shows what SaveHarbor sends and where (Steam store, GitHub, your Google Drive, Firebase for friends and chat, the Play Together relay), with a button for the full privacy policy. The **Privacy** link next to Install shows it again.
+- **Releases are built by GitHub Actions** (`.github/workflows/release.yml`) and can be signed through SignPath Foundation: see [CODE_SIGNING_POLICY.md](../CODE_SIGNING_POLICY.md) and [SIGNPATH.md](SIGNPATH.md).
+- The Play Together service (`saveharbor-net.exe`) now carries version information (product name and version), like the program and the installer.
+
 **0.9.5** — The library choice reaches everyone
 - **Asked on updates too:** 0.9.3 asked how the library should be built only on new installs, so most people (who update in the app or run setup over an existing install) never saw it and their library kept filling up with every program found. The setup wizard now shows the Library step on updates as well, with the current setting picked (the recommended "I'll build my library myself" when it was never chosen), and a SaveHarbor that updated itself asks once on its next start.
 - **Start your library over:** picking "I'll build my library myself" over a library that filled up on its own moves its games to the **Add game** list instead of deleting them. Each keeps its play time, save folders, backups and Drive folder, and comes back exactly as it was when ticked. Favorites, games added by hand and a game that's running stay in the library. The list shows each game's play time and whether its saves are backed up.

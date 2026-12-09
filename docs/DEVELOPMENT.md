@@ -144,6 +144,8 @@ With an empty `sentry.json` (the default), crashes are only offered through "Rep
 
 ## Publishing an update (every new version)
 
+**With GitHub Actions (code-signed, see [CODE_SIGNING_POLICY.md](../CODE_SIGNING_POLICY.md)):** bump the version as in step 1 below, commit, then push a tag (`git tag v0.9.6 && git push origin v0.9.6`). [`.github/workflows/release.yml`](../.github/workflows/release.yml) builds on GitHub, sends the programs and then the installer to SignPath (approve both requests in SignPath), and creates a **draft** release with all files. Write the release notes into the draft and publish it. One-time setup: [docs/SIGNPATH.md](SIGNPATH.md). The steps below are the manual way.
+
 
 1. Bump the version number (`app.go`, `cmd/setup/main.go`, `cmd/saveharbor-net/main_windows.go`, `tools/make_assets.py`, `tools/ui_preview.py`, `docs/CHANGELOG.md`), run `python tools/make_assets.py`, then build with the signing key.
 2. On GitHub: **mehmetonurlu/saveharbor → Releases → Draft a new release**:

@@ -1,0 +1,197 @@
+# SaveHarbor — Copyright (C) 2026 Mehmet Onurlu
+# https://github.com/mehmetonurlu/saveharbor
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Release build on GitHub-hosted runners, signed through SignPath (see CODE_SIGNING_POLICY.md).
+# Pushing a tag like v0.9.6 builds the release and creates a DRAFT GitHub release; nothing is
+# published until the maintainer reviews the draft and presses "Publish release".
+#
+# Signing happens in two rounds, because the installer carries the program inside it:
+#   1. SaveHarbor.exe + saveharbor-net.exe are signed,
+#   2. the signed programs go into the installer's payload, then SaveHarbor-Setup.exe is signed.
+# Without the SignPath secrets the workflow still runs and produces unsigned files (marked so).
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # create the draft release
+  actions: read     # SignPath reads the workflow run and downloads the uploaded artifacts
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOFLAGS: -mod=mod
+  GOPROXY: "off"
+  GOSUMDB: "off"
+  CGO_ENABLED: "0"
+  GOOS: windows
+  GOARCH: amd64
+  SIGNPATH_ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+  SIGNPATH_PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG || 'saveharbor' }}
+  SIGNPATH_POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+  HAS_SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest   # GitHub-hosted: required for SignPath's open-source origin verification
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Version
+        id: ver
+        shell: bash
+        run: |
+          app=$(sed -n 's/^const AppVersion = "\(.*\)"/\1/p' cmd/saveharbor/app.go)
+          setup=$(sed -n 's/^\s*version\s*=\s*"\(.*\)"/\1/p' cmd/setup/main.go | head -1)
+          net=$(sed -n 's/^const Version = "\(.*\)"/\1/p' cmd/saveharbor-net/main_windows.go)
+          res=$(sed -n 's/^VERSION = (\([0-9]*\), \([0-9]*\), \([0-9]*\), 0)/\1.\2.\3/p' tools/make_assets.py)
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$app" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match AppVersion $app in cmd/saveharbor/app.go"; exit 1
+          fi
+          if [[ "$setup" != "$app" || "$net" != "$app" || "$res" != "$app" ]]; then
+            echo "::error::Version mismatch: app.go $app, setup $setup, saveharbor-net $net, make_assets.py $res (run tools/make_assets.py after bumping)"; exit 1
+          fi
+          echo "version=$app" >> "$GITHUB_OUTPUT"
+          echo "file=$app.0" >> "$GITHUB_OUTPUT"   # Windows file/product version, e.g. 0.9.6.0
+
+      - name: Service configs (Google sign-in, Firebase)
+        shell: bash
+        env:
+          GOOGLE_CLIENT_JSON: ${{ secrets.GOOGLE_CLIENT_JSON }}
+          FIREBASE_CONFIG_JSON: ${{ secrets.FIREBASE_CONFIG_JSON }}
+        run: |
+          # Kept out of the repository (see ADDITIONAL-TERMS.md); without them the build works,
+          # but Google sign-in and friends have to be set up by hand in Settings.
+          if [[ -n "$GOOGLE_CLIENT_JSON" ]]; then printf '%s' "$GOOGLE_CLIENT_JSON" > cmd/saveharbor/google_client.json
+          else cp cmd/saveharbor/google_client.example.json cmd/saveharbor/google_client.json; echo "::warning::GOOGLE_CLIENT_JSON secret not set"; fi
+          if [[ -n "$FIREBASE_CONFIG_JSON" ]]; then printf '%s' "$FIREBASE_CONFIG_JSON" > cmd/saveharbor/firebase_config.json
+          else cp cmd/saveharbor/firebase_config.example.json cmd/saveharbor/firebase_config.json; echo "::warning::FIREBASE_CONFIG_JSON secret not set"; fi
+
+      - name: Tests
+        run: GOOS= GOARCH= go test ./internal/...
+
+      - name: Build program and Play Together service
+        run: |
+          mkdir -p out/programs
+          go build -trimpath -ldflags "-H windowsgui -s -w" -o out/programs/SaveHarbor.exe ./cmd/saveharbor
+          go build -trimpath -ldflags "-s -w" -o out/programs/saveharbor-net.exe ./cmd/saveharbor-net
+
+      - name: Upload unsigned programs
+        id: up-programs
+        uses: actions/upload-artifact@v4
+        with:
+          name: programs-unsigned
+          path: out/programs/
+          if-no-files-found: error
+
+      - name: Sign programs (SignPath)
+        if: env.HAS_SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORG }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.up-programs.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600   # every release is approved by hand in SignPath
+          output-artifact-directory: out/programs-signed
+          parameters: |
+            version: "${{ steps.ver.outputs.file }}"
+
+      - name: Installer payload
+        shell: bash
+        run: |
+          src=out/programs; [[ "$HAS_SIGNPATH" == "true" ]] && src=out/programs-signed
+          mkdir -p dist/payload
+          cp "$src/SaveHarbor.exe" "$src/saveharbor-net.exe" dist/payload/
+          cp assets/wintun/wintun.dll dist/payload/wintun.dll   # upstream, already signed by WireGuard LLC
+          GOOS= GOARCH= go run ./cmd/mkpayload dist/payload cmd/setup/payload.zip
+
+      - name: Build installer
+        run: |
+          mkdir -p out/setup
+          go build -trimpath -ldflags "-H windowsgui -s -w" -o out/setup/SaveHarbor-Setup.exe ./cmd/setup
+
+      - name: Upload unsigned installer
+        id: up-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup-unsigned
+          path: out/setup/
+          if-no-files-found: error
+
+      - name: Sign installer (SignPath)
+        if: env.HAS_SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORG }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: setup
+          github-artifact-id: ${{ steps.up-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: out/setup-signed
+          parameters: |
+            version: "${{ steps.ver.outputs.file }}"
+
+      - name: Release files
+        shell: bash
+        env:
+          SH_SIGN_KEY_TEXT: ${{ secrets.SH_SIGN_KEY }}
+        run: |
+          src=out/setup; [[ "$HAS_SIGNPATH" == "true" ]] && src=out/setup-signed
+          cp "$src/SaveHarbor-Setup.exe" dist/SaveHarbor-Setup.exe
+          cp dist/SaveHarbor-Setup.exe dist/SaveHarbor-Kurulum.exe   # old name, for old links and 0.8.x
+          GOOS= GOARCH= go run ./cmd/secretcheck dist
+          # Update package (= the payload with the signed programs). Its Ed25519 signature is made
+          # here only if the SH_SIGN_KEY secret is set; otherwise sign it on your PC:
+          #   go run ./cmd/signupdate sign <key.txt> SaveHarbor-vX.Y.Z-Guncelleme.zip
+          if [[ -n "$SH_SIGN_KEY_TEXT" ]]; then
+            key="$RUNNER_TEMP/sh_sign_key.txt"; printf '%s' "$SH_SIGN_KEY_TEXT" > "$key"; chmod 600 "$key"
+            SH_SIGN_KEY="$key" GOOS= GOARCH= go run ./cmd/signupdate package dist
+            rm -f "$key"
+          else
+            GOOS= GOARCH= go run ./cmd/signupdate package dist
+          fi
+          ls -la dist
+
+      - name: Upload release files (workflow artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.ver.outputs.version }}
+          path: |
+            dist/SaveHarbor-Setup.exe
+            dist/SaveHarbor-Kurulum.exe
+            dist/SaveHarbor-v*-Guncelleme.zip*
+
+      - name: Draft GitHub release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          signed="Signed with SignPath (see the Code signing policy)."
+          [[ "$HAS_SIGNPATH" == "true" ]] || signed="NOT code-signed: the SignPath secrets aren't set."
+          notes="Draft built by GitHub Actions from ${GITHUB_SHA}. ${signed}
+          Replace this text with the release notes (see docs/DEVELOPMENT.md). For a new install, download SaveHarbor-Setup.exe.
+
+          Code signing policy: https://github.com/mehmetonurlu/saveharbor/blob/main/CODE_SIGNING_POLICY.md"
+          gh release create "$GITHUB_REF_NAME" --draft --title "SaveHarbor $VERSION" --notes "$notes" \
+            dist/SaveHarbor-Setup.exe dist/SaveHarbor-Kurulum.exe dist/SaveHarbor-v*-Guncelleme.zip*
