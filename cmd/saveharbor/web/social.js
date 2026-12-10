@@ -25,9 +25,12 @@ const socOn = () => S.soc && S.soc.uid && S.soc.ready;
 function fInitials(n) { return String(n || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toLocaleUpperCase(LOC)).join('') || '?'; }
 function avHTML(name, photo, cls = '') {
   const ini = `<span class="ini">${esc(fInitials(name))}</span>`;
+  // 0.9.6: Liman temasında her kişinin kendi renginde yuvarlak avatarı (renk addan gelir, hep aynı kalır)
+  let h = 0;
+  for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) % 360;
   // sadece Google profil fotoğrafı: başka sunucudaki resim, yollayana bakanın IP'sini gösterirdi
-  if (photo && /^https:\/\/lh\d+\.googleusercontent\.com\//.test(photo)) return `<span class="fav-av ${cls}"><img src="${esc(photo)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">${ini}</span>`;
-  return `<span class="fav-av ${cls}">${ini}</span>`;
+  if (photo && /^https:\/\/lh\d+\.googleusercontent\.com\//.test(photo)) return `<span class="fav-av ${cls}" style="--avh:${h}"><img src="${esc(photo)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">${ini}</span>`;
+  return `<span class="fav-av ${cls}" style="--avh:${h}">${ini}</span>`;
 }
 function friendOf(uid) { return (S.soc && S.soc.friends || []).find((f) => f.uid === uid); }
 function statusText(f) {
@@ -109,6 +112,7 @@ function updateFriends(first) {
     updateChatHead();
     checkChatNew();
   } else main.innerHTML = overviewHTML();
+  SHMotion.after();
 }
 
 function connBanner() {
@@ -305,7 +309,7 @@ function renderMessages(scroll, prevH, prevTop) {
   const ch = S.chat;
   if (!box || !ch) return;
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  if (ch.err) { box.innerHTML = `<div class="chat-empty"><p style="color:var(--red2)">${esc(ch.err)}</p></div>`; return; }
+  if (ch.err) { box.innerHTML = `<div class="chat-empty"><p style="color:var(--err)">${esc(ch.err)}</p></div>`; return; }
   if (!ch.msgs.length) {
     const c = chatItem(ch.id);
     box.innerHTML = `<div class="chat-empty">${IS.chat}<p>${c && c.type === 'g' ? tx("No messages in the group yet.") : tx("No messages yet. Be the first to write!")}</p></div>`;
@@ -393,7 +397,7 @@ async function addFriendFlow() {
         try { const x = await api('/api/social/request', { uid: found.uid }); toast(x.message, 'success'); $('#modal')._close(null); }
         catch (e) { toast(e.message, 'error'); b.disabled = false; }
       };
-    } catch (e) { show(`<p style="color:var(--red2);margin:6px 0 0">${esc(e.message)}</p>`); }
+    } catch (e) { show(`<p style="color:var(--err);margin:6px 0 0">${esc(e.message)}</p>`); }
   };
   $('#afgo').onclick = run;
   $('#afq').onkeydown = (e) => { if (e.key === 'Enter') run(); };

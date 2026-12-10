@@ -946,7 +946,7 @@ func (a *App) hModInstall(w http.ResponseWriter, r *http.Request) {
 func (a *App) hSettings(w http.ResponseWriter, r *http.Request) {
 	var b map[string]json.RawMessage
 	readBody(r, &b)
-	credsChanged, modeChanged := false, false
+	credsChanged, modeChanged, themeChanged, colorsChanged := false, false, false, false
 	a.mu.Lock()
 	s := &a.data.Settings
 	for k, raw := range b {
@@ -991,6 +991,28 @@ func (a *App) hSettings(w http.ResponseWriter, r *http.Request) {
 				modeChanged = s.UpdateMode != m
 				s.UpdateMode = m
 			}
+		case "theme": // 0.9.6
+			var t string
+			if json.Unmarshal(raw, &t) == nil && (t == themeClassic || t == themeHarbor) && normTheme(s.Theme) != t {
+				s.Theme = t
+				themeChanged = true
+			}
+		case "palette": // 0.9.6: {"theme": "harbor", "accent": "#…", "second": "#…", "bg": "#…", "preset": "…"}
+			var p struct {
+				Theme string `json:"theme"`
+				Palette
+			}
+			if json.Unmarshal(raw, &p) == nil && (p.Theme == themeClassic || p.Theme == themeHarbor) {
+				if s.Palettes == nil {
+					s.Palettes = map[string]Palette{}
+				}
+				if c := cleanPalette(p.Palette); c == (Palette{}) {
+					delete(s.Palettes, p.Theme)
+				} else {
+					s.Palettes[p.Theme] = c
+				}
+				colorsChanged = true
+			}
 		case "googleClientId":
 			_ = json.Unmarshal(raw, &s.GoogleClientID)
 			s.GoogleClientID = strings.TrimSpace(s.GoogleClientID)
@@ -1020,6 +1042,12 @@ func (a *App) hSettings(w http.ResponseWriter, r *http.Request) {
 	a.save()
 	if modeChanged {
 		go a.afterCheck() // otomatiğe geçildiyse bekleyen sürüm hemen insin
+	}
+	if themeChanged || colorsChanged {
+		a.applyThemeNative()
+	}
+	if themeChanged {
+		go a.syncThemeShortcuts(true)
 	}
 	writeJSON(w, ok())
 }

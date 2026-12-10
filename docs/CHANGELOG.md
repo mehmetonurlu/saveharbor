@@ -3,6 +3,14 @@
 [← Back to the README](../README.md)
 
 
+**1.0.0** — Harbor theme, colors of your own, and everything from 0.9.6
+- **Harbor theme:** Settings → Appearance switches SaveHarbor to a navy-and-teal look with rounded cards, the Inter font, an icon-only rail with a gliding highlight, your account in the top bar and thin sea lines at the bottom of the window. Motion is calm: pages and side panels slide in once, dialogs and toasts fade, the tab underline glides. Windows' "Show animations" setting turns motion off. Switching shows a short curtain with the new logo.
+- **The program changes, not just the page:** window and tray icon, title bar colors, notification cards (rounded in Harbor) and SaveHarbor's icon on the desktop, Start menu, a pinned taskbar shortcut and Settings → Apps follow the theme. The exe carries both icons; the setup wizard keeps the chosen one, and SaveHarbor restores it at start if a shortcut was rewritten.
+- **Colors in both themes:** six presets per theme, or pick the accent, secondary and background colors by hand with a live preview. Each theme keeps its own colors; backgrounds stay dark, light accents get dark button text, error messages stay red.
+- Classic looks exactly as before unless you change its colors. Nothing about features, data or saves depends on the theme.
+- `tools/make_assets.py` draws the Harbor icon too (second icon group in the exe), `tools/ui_preview.py` remembers the theme (`&theme=harbor`).
+- Includes all of 0.9.6 (Minecraft worlds by version, pinned backups, a limit per game, reliability fixes). The Harbor theme was tried out as a separate 0.9.6 build that never went public; 1.0.0 brings both together.
+
 **0.9.6** — Minecraft worlds by version, pinned backups, a limit per game
 - **Every Minecraft world on its own:** worlds are backed up separately and kept on Drive in a folder for the game version they were last played in (`Minecraft / v1.21.4 / My World /`), with the version, the world's name and the date and time in the file name (`minecraft-v1.21.4-My World-2026-12-10_10-29-05.zip`). Two worlds both called "My World" never mix, not even when two PCs each have a different "New World": a world is known by its folder and its seed.
 - **Pick the version, then the world:** the Save button asks which version, which world and which backup to download; the save timeline has the same filters, and a single world can be backed up by hand. Restoring replaces only that world, after backing up its current state; your other worlds aren't touched.

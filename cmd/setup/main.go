@@ -24,6 +24,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -38,7 +39,7 @@ import (
 )
 
 const (
-	version      = "0.9.6"
+	version      = "1.0.0"
 	iconID       = 1
 	uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\SaveHarbor`
 )
@@ -280,11 +281,12 @@ func install(o options) error {
 	step("reg", i18n.T("Creating shortcuts and registry entries"), "run")
 	js("setProgress", 75, i18n.T("Creating shortcuts…"))
 	desc := i18n.T("SaveHarbor - game library and cloud saves")
-	if err := winx.CreateShortcut(winx.StartMenuShortcut(), exe, "", dir, exe, desc); err != nil {
+	icon := themeIconIndex() // 0.9.6: Liman temasını kullanan birinde kısayol Liman ikonuyla kalsın
+	if err := winx.CreateShortcutIcon(winx.StartMenuShortcut(), exe, "", dir, exe, icon, desc); err != nil {
 		step("reg", i18n.T("Couldn't create the Start menu shortcut"), "warn")
 	}
 	if o.Desktop {
-		_ = winx.CreateShortcut(winx.DesktopShortcut(), exe, "", dir, exe, desc)
+		_ = winx.CreateShortcutIcon(winx.DesktopShortcut(), exe, "", dir, exe, icon, desc)
 	} else {
 		os.Remove(winx.DesktopShortcut())
 	}
@@ -294,7 +296,7 @@ func install(o options) error {
 		"DisplayName":          "SaveHarbor",
 		"DisplayVersion":       version,
 		"Publisher":            "Mehmet Onurlu",
-		"DisplayIcon":          exe + ",0",
+		"DisplayIcon":          exe + "," + strconv.Itoa(icon),
 		"InstallLocation":      dir,
 		"UninstallString":      `"` + exe + `" --uninstall`,
 		"QuietUninstallString": `"` + exe + `" --uninstall --quiet`,
@@ -407,6 +409,24 @@ func currentLibrary() (mode string, games int) {
 		return "", 0
 	}
 	return d.Settings.LibraryMode, len(d.Games)
+}
+
+// themeIconIndex is the icon SaveHarbor's shortcuts use for the theme picked in the app (0.9.6):
+// 0 classic, 1 Harbor (the second icon group in SaveHarbor.exe).
+func themeIconIndex() int {
+	b, err := os.ReadFile(filepath.Join(os.Getenv("APPDATA"), "SaveHarbor", "data.json"))
+	if err != nil {
+		return 0
+	}
+	var d struct {
+		Settings struct {
+			Theme string `json:"theme"`
+		} `json:"settings"`
+	}
+	if json.Unmarshal(b, &d) == nil && d.Settings.Theme == "harbor" {
+		return 1
+	}
+	return 0
 }
 
 // saveLibraryMode hands the wizard's library choice to SaveHarbor, which reads it on its next start.

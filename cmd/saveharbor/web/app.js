@@ -126,6 +126,7 @@ function modal(title, bodyHTML, buttons, wide = false) {
       <div class="btns">${buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
     m.classList.remove('hidden');
     const close = (v) => {
+      SHMotion.ghost(m); // 0.9.6: Liman temasında pencere yumuşakça kaybolur (sadece görüntü)
       m.classList.add('hidden'); m.innerHTML = ''; document.removeEventListener('keydown', onKey); resolve(v);
       if (S.pending) { S.pending = false; setTimeout(() => rerender(true), 60); }
     };
@@ -150,6 +151,7 @@ async function act(fn, okMsg) {
 // ---------------------------------------------------------------- veri
 async function loadState() {
   const st = await api('/api/state');
+  SHTheme.sync(st.settings); // 0.9.6: tema ve renkler başka yerden değiştiyse uy
   Object.assign(S, { games: st.games || [], settings: st.settings, google: st.google, profile: st.profile || null, manifest: st.manifest, version: st.version, autostart: st.autostart, dataDir: st.dataDir, rev: st.rev, stores: st.stores || {}, launch: st.launch || 'installed', setupUrl: st.setupUrl || '', crash: st.crash || null, sentry: !!st.sentry, found: st.found || 0 });
   renderAccount();
   renderUpdBar();
@@ -212,8 +214,11 @@ function route() {
     else if (parts[0] === 'profile') renderProfile();
     else renderLibrary();
   }
+  SHMotion.after();
 }
-window.addEventListener('hashchange', () => { route(); });
+// 0.9.6: Liman temasında sayfalar kayarak gelir (başka bölüm) ya da yumuşakça değişir (aynı bölümde sekme/sohbet).
+let lastHash = location.hash;
+window.addEventListener('hashchange', () => { const prev = lastHash; lastHash = location.hash; route(); SHMotion.nav(prev, lastHash); });
 
 function rerender(dataChanged) {
   // Arkadaşlar sayfası yerinde güncellenir; yazılmakta olan mesaj kaybolmaz.
@@ -290,7 +295,7 @@ function featureHTML(g) {
     : g.missing ? `<button class="play missing">${tx("Uninstalled")}</button>`
     : `<button class="play" data-act="play" data-id="${g.id}">${I.play}${tx("Continue")}</button>`;
   return `<div class="feature" data-act="open" data-id="${g.id}">
-    <div class="bg" style="${bg ? `background-image:url('${bg}')` : 'background:linear-gradient(135deg,#2a0b0e,#0b0b0e)'}"></div><div class="shade"></div>
+    <div class="bg" style="${bg ? `background-image:url('${bg}')` : 'background:linear-gradient(135deg,var(--accDeep),var(--bgMid))'}"></div><div class="shade"></div>
     <div class="inner"><div class="kicker">${tx("Last played")}</div>${title}
       <div class="sub">${esc(fmtAgo(g.lastPlayed))} · ${tx("Total {0}", esc(fmtPlay(g.playSeconds)))}</div>${btn}</div></div>`;
 }
@@ -412,7 +417,7 @@ function renderDetail() {
   const tabs = [['general', tx("General")], ['saves', tx("Saves"), nSaves ? '' : '!'], ['mods', tx("Mods"), (g.modFolders || []).length || '']];
   v.innerHTML = `
     <div class="hero">
-      <div class="bg ${blur ? 'blur' : ''}" style="${heroBg ? `background-image:url('${heroBg}')` : 'background:radial-gradient(800px 400px at 20% 30%,#3a0c10,#09090b)'}"></div>
+      <div class="bg ${blur ? 'blur' : ''}" style="${heroBg ? `background-image:url('${heroBg}')` : 'background:radial-gradient(800px 400px at 20% 30%,var(--accDeep),var(--bg))'}"></div>
       <div class="shade"></div>
       <a class="back" href="#/library">${I.back}${tx("Library")}</a>
       <div class="inner">${title}
@@ -441,6 +446,7 @@ function renderDetail() {
   else tb.innerHTML = generalTab(g);
   if (S.tab === 'saves' && S.google.signedIn && S.cloud === null && !S.loading.cloud) loadCloud();
   if (S.tab === 'mods' && S.mods === null) loadMods();
+  SHMotion.after();
 }
 
 function generalTab(g) {
@@ -597,7 +603,7 @@ function timelineHTML(g, d) {
   let cloudNote = '';
   if (!S.google.signedIn) cloudNote = `<p class="note">${tx("Connect your Google account and your saves are also uploaded to your Drive; they come back even if you delete the game or change PCs.")} <a class="link" href="#/settings">${tx("Connect with Google")}</a></p>`;
   else if (S.cloud === null || S.loading.cloud) cloudNote = `<div class="loading" style="padding:8px 0">${tx("Checking Drive")}</div>`;
-  else if (S.cloud.error) cloudNote = `<p style="color:var(--red2)">${esc(S.cloud.error)} <button class="btn outline small" data-act="cloudRefresh">${tx("Try again")}</button></p>`;
+  else if (S.cloud.error) cloudNote = `<p style="color:var(--err)">${esc(S.cloud.error)} <button class="btn outline small" data-act="cloudRefresh">${tx("Try again")}</button></p>`;
   // Son geri yüklemeyi geri al: en yeni yerel yedek "geri yükleme öncesi" ve bir gün içindeyse
   const lastLocal = (d.backups || [])[0];
   const undo = lastLocal && lastLocal.reason === 'geri-yukleme-oncesi' && Date.now() - new Date(lastLocal.created) < 86400000
@@ -674,7 +680,7 @@ function openGameCtx(id, x, y) {
   items.push(`<button data-act="ctxOpen" data-id="${g.id}"><b>${I.search}${tx("Open game page")}</b></button>`);
   items.push(`<button data-act="ctxFav" data-id="${g.id}"><b>${I.star}${g.favorite ? tx("Remove from favorites") : tx("Add to favorites")}</b></button>`);
   items.push(`<button data-act="ctxHide" data-id="${g.id}"><b>${I.x}${g.hidden ? tx("Unhide") : tx("Hide")}</b><span>${tx("Stays in the library under the Hidden filter.")}</span></button>`);
-  items.push(`<button data-act="remove" data-id="${g.id}" ${isRunning(g.id) ? 'disabled' : ''}><b style="color:var(--red2)">${I.trash}${tx("Remove from library")}</b><span>${tx("The game and its saves stay on your disk; scans won't add it back.")}</span></button>`);
+  items.push(`<button data-act="remove" data-id="${g.id}" ${isRunning(g.id) ? 'disabled' : ''}><b style="color:var(--err)">${I.trash}${tx("Remove from library")}</b><span>${tx("The game and its saves stay on your disk; scans won't add it back.")}</span></button>`);
   const m = document.createElement('div');
   m.id = 'ctxMenu';
   m.className = 'ctx';
@@ -935,6 +941,7 @@ function renderSettings() {
       </div>
     </div>
     <div>
+      <div class="panel" id="themePanel">${SHTheme.panelHTML()}</div>
       <div class="panel" id="updPanel">${updPanelHTML()}</div>
       <div class="panel"><h3>${tx("Game folders")} <span class="r"><button class="btn outline small" data-act="scan">${tx("Scan now")}</button><button class="btn small" data-act="libAdd">${I.plus}${tx("Add folder")}</button></span></h3>
         <div class="field-row"><label>${tx("Found games")}</label><select class="sel" data-act-change="libraryMode">
@@ -995,6 +1002,19 @@ function renderAccount() {
   a.href = '#/profile';
   a.title = g.signedIn ? tx("Profile: {0} ({1})", g.name || '', g.email) : tx("Profile · Sign in with Google");
   a.innerHTML = g.signedIn ? avatarHTML() : I.user;
+  // 0.9.6: Liman temasında hesap sağ üstte, adı ve durumuyla (klasikte gizli).
+  const u = $('#topUser');
+  if (!u) return;
+  u.title = a.title;
+  const so = S.soc || {};
+  let st = '';
+  if (g.signedIn && so.signedIn) {
+    st = so.invisible ? `<span class="tu-s"><i class="dot"></i>${tx("Invisible")}</span>`
+      : so.game ? `<span class="tu-s game"><i class="dot game"></i>${esc(tx("Playing {0}", so.game))}</span>`
+      : `<span class="tu-s on"><i class="dot online"></i>${tx("Online")}</span>`;
+  } else if (g.signedIn) st = `<span class="tu-s">${esc(g.email || '')}</span>`;
+  else st = `<span class="tu-s">${tx("Sign in with Google")}</span>`;
+  u.innerHTML = `<span class="tu-av">${g.signedIn ? avatarHTML() : I.user}</span><span class="tu-t"><b>${esc(g.signedIn ? (g.name || g.email) : tx("Profile"))}</b>${st}</span>`;
 }
 
 // ---------------------------------------------------------------- profil
@@ -1222,7 +1242,7 @@ async function metaFix(id) {
     try {
       const items = await api(`/api/games/${id}/meta-search?q=${encodeURIComponent($('#mq').value)}`);
       box.innerHTML = items.length ? items.map((it) => `<div class="result" data-app="${it.id}"><img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${it.id}/capsule_231x87.jpg" onerror="this.style.visibility='hidden'" alt=""><div><div>${esc(it.name)}</div><div class="dim" style="font-size:12px">Steam #${it.id}</div></div></div>`).join('') : `<p class="dim">${tx("No results.")}</p>`;
-    } catch (e) { box.innerHTML = `<p style="color:var(--red2)">${esc(e.message)}</p>`; }
+    } catch (e) { box.innerHTML = `<p style="color:var(--err)">${esc(e.message)}</p>`; }
   };
   $('#mgo').onclick = run;
   $('#mq').onkeydown = (e) => { if (e.key === 'Enter') run(); };
@@ -1390,6 +1410,10 @@ const ACT = {
   manifestUpdate: () => act(() => api('/api/manifest/update', {})),
   relocate: async (d) => { const r = await act(() => api(`/api/games/${d.id}/relocate`, {})); if (r && r.ok) { await loadState(); route(); } },
   openUrl: (d) => act(() => api('/api/open-url', { url: d.url })),
+  // 0.9.6: Ayarlar → Görünüm
+  themePick: (d) => SHTheme.switchTo(d.t, () => { route(); renderAccount(); }),
+  themePreset: (d) => SHTheme.preset(d.k),
+  themeReset: () => SHTheme.reset(),
 };
 
 const CHANGE = {
@@ -1695,6 +1719,7 @@ async function poll() {
     if (st.update) applyUpd(st.update);
     if (st.social !== undefined && st.social !== S.socRev) {
       await loadSocial();
+      renderAccount();
       if ((location.hash || '').startsWith('#/friends')) { if ($('#frSide')) updateFriends(); else route(); }
     }
     if (st.coop !== undefined && st.coop !== S.coopRev && typeof loadCoop === 'function') await loadCoop();
@@ -1711,7 +1736,7 @@ setInterval(() => {
 
 (async function init() {
   i18nDom();
-  try { await loadState(); await loadSocial(); } catch (e) { $('#offline').classList.remove('hidden'); }
+  try { await loadState(); await loadSocial(); renderAccount(); } catch (e) { $('#offline').classList.remove('hidden'); }
   updateScanBtn();
   route();
   poll();

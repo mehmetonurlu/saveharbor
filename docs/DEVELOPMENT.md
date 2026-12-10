@@ -41,6 +41,13 @@ English is the source language. Every user-facing text is written in English in 
 - **Where the language comes from:** Settings → General → Language (`settings.language` in `data.json`). The setup wizard writes the chosen language to `%APPDATA%\SaveHarbor\language.txt`, which the app picks up on its next start. Installs from before 0.9.0 start in the Windows display language (Turkish Windows → Turkish, otherwise English). The window address carries the language (`&lang=tr`); changing it reloads the window. The network service answers in the app's language (`netproto.Request.Lang`).
 - **Not translated on purpose (compatibility):** Firebase database paths and rules, data values like the backup reason `oyun-ici`, the `_SaveHarbor_Kapali` / `_SaveHarbor_ModYedek` mod folders, the `lan-oyunlar.json` file name, the update package name `-Guncelleme.zip`, and the signature file format.
 
+## Themes (0.9.6)
+
+- **Two looks, one interface:** `web/app.css` is the classic look; `web/theme-harbor.css` is the Harbor look, every rule under `:root[data-theme="harbor"]`. `index.html` loads app.css inside a cascade layer (`@import url("app.css") layer(base)`), so Harbor rules win without `!important` and never touch the classic look. Both themes render the same HTML from the same JS: never put a feature behind a theme.
+- **`web/theme.js`** runs in `<head>` before anything paints: it reads the theme from the window address (`&theme=…`, built from Settings) and the colors from `localStorage`, then applies them. It holds the presets, the color math (each theme's surfaces are derived from its background), the Appearance panel and the switch animation. `SHMotion` adds the Harbor motion: `#view.sh-enter` / `.sh-swap` after navigation, the rail highlight (`.rail-pill`), the tab underline (`.tab-ink`) and the fading copy of a closing dialog. Only classes and decoration: no code waits for an animation.
+- **Colors** are CSS variables (`--red` = accent, `--cyan` = secondary, `--bg` and the surfaces). Use the variables, not literal colors, in new CSS, and `var(--err)` for error text. An untouched theme writes no variables, so it looks exactly as designed.
+- **Windows side** (`cmd/saveharbor/theme.go`, `internal/winx/theme_windows.go`): settings `theme` and `palettes`. Icon group 1 is classic, 2 is Harbor (`tools/make_assets.py`); shortcuts use `exe,0` / `exe,1`. Changing the theme updates the window and tray icon, title bar and notification cards right away, and the desktop / Start / pinned taskbar shortcuts and the uninstall entry in the background (PowerShell, only shortcuts that point to SaveHarbor.exe).
+
 ## How it works
 
 

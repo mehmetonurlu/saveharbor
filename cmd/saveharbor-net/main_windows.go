@@ -36,7 +36,7 @@ import (
 )
 
 // Version SaveHarbor sürümüyle aynı (derlemede değiştirilmez; sürüm artırılırken güncellenir).
-const Version = "0.9.6"
+const Version = "1.0.0"
 
 // IdleExit SaveHarbor bağlantısı ve oturum yokken servisin kapanma süresi.
 const IdleExit = 60 * time.Second

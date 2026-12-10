@@ -12,11 +12,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SaveHarbor</title>
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<!-- 0.9.6: app.css is the classic look in a layer; theme-harbor.css (only under data-theme="harbor") sits above it. -->
+<style>@import url("app.css") layer(base);</style>
+<link rel="stylesheet" href="theme-harbor.css">
 </head>
 <body>
 <div class="app">
   <nav class="rail">
+    <i class="rail-pill" aria-hidden="true"></i>
     <a class="rail-logo" href="#/library" title="SaveHarbor"><img src="icon.png" alt=""></a>
     <a class="rail-btn" data-nav="library" href="#/library" title="Library" data-lt>
       <svg viewBox="0 0 24 24"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>
@@ -40,6 +44,7 @@
         <label class="search"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg><input id="search" placeholder="Search games…" data-lp autocomplete="off" spellcheck="false"></label>
         <button class="btn ghost" id="btnScan"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.7 6H22l-3.5 4L15 10h2.6A6 6 0 1 0 18 14h2.1A8 8 0 1 1 12 4z"/></svg><span>Scan</span></button>
         <button class="btn" id="btnAdd"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg><span data-l>Add game</span></button>
+        <a class="top-user" id="topUser" href="#/profile"></a>
       </div>
     </header>
     <div id="updBar" class="hidden"></div>

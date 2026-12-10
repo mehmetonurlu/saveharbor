@@ -21,7 +21,7 @@ import struct
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = (0, 9, 6, 0)
+VERSION = (1, 0, 0, 0)
 
 RED = (228, 32, 42, 255)
 DARK = (14, 14, 17, 255)
@@ -71,6 +71,73 @@ def draw_icon(size=1024):
     # alt uç kırmızı nokta (save işareti)
     d.rectangle([cx - w * 0.9, bottom - w * 0.2, cx + w * 0.9, bottom + w * 0.9], fill=RED)
     return img
+
+
+HARBOR_A = (44, 208, 192)   # sol üst: turkuaz
+HARBOR_B = (37, 99, 235)    # sağ alt: deniz mavisi
+
+
+def draw_icon_harbor(size=1024, mark_only=False):
+    """Liman teması ikonu: yuvarlak köşeli, turkuazdan maviye geçişli kare içinde beyaz çapa.
+    mark_only: kare olmadan sadece beyaz çapa (uygulamanın sol şeridindeki logo)."""
+    s = size
+    ss = 4  # kenarlar pürüzsüz olsun diye büyük çizip küçült
+    S = s * ss
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    if not mark_only:
+        grad = Image.new("RGBA", (S, S))
+        gp = grad.load()
+        for y in range(0, S, ss):
+            for x in range(0, S, ss):
+                t = (x + y) / (2 * S)
+                t = t * t * (3 - 2 * t)
+                c = tuple(int(HARBOR_A[i] + (HARBOR_B[i] - HARBOR_A[i]) * t) for i in range(3)) + (255,)
+                for dy in range(ss):
+                    for dx in range(ss):
+                        gp[x + dx, y + dy] = c
+        mask = Image.new("L", (S, S), 0)
+        m = int(S * 0.035)
+        ImageDraw.Draw(mask).rounded_rectangle([m, m, S - m, S - m], radius=int(S * 0.235), fill=255)
+        img.paste(grad, (0, 0), mask)
+    d = ImageDraw.Draw(img)
+    W = (255, 255, 255, 255)
+    cx = S / 2
+    k = 1.18 if mark_only else 1.0  # sadece çapa çizilirken biraz daha büyük ve kalın
+    w = S * 0.058 * k
+    # halka
+    ry, rr = S * (0.245 if not mark_only else 0.19), S * 0.062 * k
+    d.ellipse([cx - rr, ry - rr, cx + rr, ry + rr], outline=W, width=int(w * 0.9))
+    # gövde
+    top = ry + rr - w * 0.3
+    bottom = S * (0.76 if not mark_only else 0.82)
+    d.rounded_rectangle([cx - w / 2, top, cx + w / 2, bottom], radius=int(w / 2), fill=W)
+    # çapraz kol
+    cy = top + (bottom - top) * 0.2
+    arm = S * 0.15 * k
+    d.rounded_rectangle([cx - arm, cy - w / 2, cx + arm, cy + w / 2], radius=int(w / 2), fill=W)
+    # alt yay
+    ar = S * 0.235 * k
+    acy = bottom - ar
+    d.arc([cx - ar, acy - ar, cx + ar, acy + ar], start=12, end=168, fill=W, width=int(w))
+    # ok uçları: yayın iki ucunda yukarı-dışarı bakan ok başı
+    def seg(p, q):
+        d.line([p, q], fill=W, width=int(w))
+        for x, y in (p, q):
+            d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=W)
+    for sign in (-1, 1):
+        th = math.radians(12 if sign == 1 else 168)
+        ex, ey = cx + ar * math.cos(th), acy + ar * math.sin(th)
+        dx, dy = (math.sin(th), -math.cos(th)) if sign == 1 else (-math.sin(th), math.cos(th))
+        n = math.hypot(dx, dy)
+        dx, dy = dx / n, dy / n
+        L = S * 0.075 * k
+        apex = (ex + dx * L * 0.25, ey + dy * L * 0.25)
+        seg((ex, ey), apex)
+        for rot in (math.radians(140), math.radians(-140)):
+            ux = dx * math.cos(rot) - dy * math.sin(rot)
+            uy = dx * math.sin(rot) + dy * math.cos(rot)
+            seg(apex, (apex[0] + ux * L, apex[1] + uy * L))
+    return img.resize((s, s), Image.LANCZOS)
 
 
 def dib_entry(im):
@@ -163,7 +230,7 @@ def version_info(desc, internal, original):
 
 MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
-  <assemblyIdentity type="win32" name="SaveHarbor.%s" version="0.9.6.0" processorArchitecture="amd64"/>
+  <assemblyIdentity type="win32" name="SaveHarbor.%s" version="1.0.0.0" processorArchitecture="amd64"/>
   <description>%s</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security>
@@ -184,17 +251,23 @@ MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 """
 
 
-def build_syso(path, icon_datas, desc, internal, original):
+def build_syso(path, icon_sets, desc, internal, original):
+    """icon_sets: ikon grupları sırayla (grup kimliği 1, 2, …). Program 1'i klasik, 2'yi Liman teması için kullanır;
+    kısayolda "exe,0" ilk grubu, "exe,1" ikinci grubu gösterir."""
     LANG = 0x0409
     # (type, [(id, data)])
-    icons = [(i + 1, d) for i, (_, d) in enumerate(icon_datas)]
-    grp = bytearray(struct.pack("<HHH", 0, 1, len(icon_datas)))
-    for i, (sz, d) in enumerate(icon_datas):
-        b = 0 if sz >= 256 else sz
-        grp += struct.pack("<BBBBHHIH", b, b, 0, 0, 1, 32, len(d), i + 1)
+    icons, groups, n = [], [], 0
+    for gi, icon_datas in enumerate(icon_sets):
+        grp = bytearray(struct.pack("<HHH", 0, 1, len(icon_datas)))
+        for sz, d in icon_datas:
+            n += 1
+            icons.append((n, d))
+            b = 0 if sz >= 256 else sz
+            grp += struct.pack("<BBBBHHIH", b, b, 0, 0, 1, 32, len(d), n)
+        groups.append((gi + 1, bytes(grp)))
     resources = [
         (3, icons),
-        (14, [(1, bytes(grp))]),
+        (14, groups),
         (16, [(1, version_info(desc, internal, original))]),
         (24, [(1, (MANIFEST % (internal, desc)).encode("utf-8"))]),
     ]
@@ -274,9 +347,17 @@ def main():
     png.save(os.path.join(ROOT, "cmd", "saveharbor", "web", "icon.png"))
     png.save(os.path.join(ROOT, "cmd", "setup", "icon.png"))
     datas = write_ico(img, os.path.join(ROOT, "assets", "icon.ico"))
-    build_syso(os.path.join(ROOT, "cmd", "saveharbor", "rsrc_windows_amd64.syso"), datas,
+    # Liman teması (0.9.6): ikinci ikon grubu, arayüzdeki logo ve şeritteki çapa
+    himg = draw_icon_harbor(1024)
+    hpng = himg.resize((256, 256), Image.LANCZOS)
+    hpng.save(os.path.join(ROOT, "assets", "icon-harbor.png"))
+    hpng.save(os.path.join(ROOT, "cmd", "saveharbor", "web", "icon-harbor.png"))
+    draw_icon_harbor(256, mark_only=True).resize((128, 128), Image.LANCZOS).save(
+        os.path.join(ROOT, "cmd", "saveharbor", "web", "anchor.png"))
+    hdatas = write_ico(himg, os.path.join(ROOT, "assets", "icon-harbor.ico"))
+    build_syso(os.path.join(ROOT, "cmd", "saveharbor", "rsrc_windows_amd64.syso"), [datas, hdatas],
                "SaveHarbor", "SaveHarbor", "SaveHarbor.exe")
-    build_syso(os.path.join(ROOT, "cmd", "setup", "rsrc_windows_amd64.syso"), datas,
+    build_syso(os.path.join(ROOT, "cmd", "setup", "rsrc_windows_amd64.syso"), [datas],
                "SaveHarbor Setup", "SaveHarborSetup", "SaveHarbor-Setup.exe")
     print("ok")
 

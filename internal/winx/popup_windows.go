@@ -509,10 +509,15 @@ func popCreate(m PopupMsg, inGame bool) bool {
 	pop.wins = append(pop.wins, pw)
 	pop.byHwnd[hwnd] = pw
 	procPopSetLayeredWindowAttributes.Call(hwnd, 0, 0, 2) // LWA_ALPHA, başta görünmez
-	// CD Projekt havası: sağ üst köşesi kesik kart.
-	c := int32(ScaleDPI(14))
-	pts := []point{{0, 0}, {int32(w) - c, 0}, {int32(w), c}, {int32(w), int32(h)}, {0, int32(h)}}
-	rgn, _, _ := procPopCreatePolygonRgn.Call(uintptr(unsafe.Pointer(&pts[0])), uintptr(len(pts)), 2) // WINDING
+	// CD Projekt havası: sağ üst köşesi kesik kart. Liman temasında yuvarlak köşeli kart (0.9.6).
+	var rgn uintptr
+	if r := int32(ScaleDPI(14)); curPopColors().Rounded {
+		rgn, _, _ = procCreateRoundRectRgn.Call(0, 0, uintptr(w)+1, uintptr(h)+1, uintptr(r), uintptr(r))
+	} else {
+		c := r
+		pts := []point{{0, 0}, {int32(w) - c, 0}, {int32(w), c}, {int32(w), int32(h)}, {0, int32(h)}}
+		rgn, _, _ = procPopCreatePolygonRgn.Call(uintptr(unsafe.Pointer(&pts[0])), uintptr(len(pts)), 2) // WINDING
+	}
 	if rgn != 0 {
 		procPopSetWindowRgn.Call(hwnd, rgn, 0) // bölgenin sahibi artık pencere
 	}
@@ -579,16 +584,52 @@ func popTick(pw *popWin) {
 
 func rgb(r, g, b uint32) uintptr { return uintptr(r | g<<8 | b<<16) }
 
-func popAccent(kind string) uintptr {
+// PopupColors bildirim kartlarının renkleri (0xRRGGBB). Tema değişince SetPopupColors ile değişir (0.9.6).
+type PopupColors struct {
+	Accent, Second, Bg, BgHover, Border, Avatar, Kicker, Title, Body, Button, ButtonText uint32
+	Rounded                                                                              bool // Liman: yuvarlak köşe, kesik köşe yok
+}
+
+// ClassicPopupColors klasik (kırmızı-siyah) tema.
+var ClassicPopupColors = PopupColors{Accent: 0xe4202a, Second: 0x3ec8ff, Bg: 0x131317, BgHover: 0x1b1b22, Border: 0x34323c,
+	Avatar: 0x26252d, Kicker: 0x5c5a66, Title: 0xf4f2f7, Body: 0xc4c2cc, Button: 0x26252d, ButtonText: 0xe6e4ec}
+
+var (
+	popColorsMu sync.Mutex
+	popColors   = ClassicPopupColors
+)
+
+// SetPopupColors bundan sonra çizilen kartların renklerini ayarlar.
+func SetPopupColors(c PopupColors) {
+	popColorsMu.Lock()
+	popColors = c
+	popColorsMu.Unlock()
+}
+
+func curPopColors() PopupColors {
+	popColorsMu.Lock()
+	defer popColorsMu.Unlock()
+	return popColors
+}
+
+func cref(c uint32) uintptr { return uintptr(RGB(c)) }
+
+// lighten rengi beyaza doğru açar (taşma olmadan).
+func lighten(c uint32, n uint32) uint32 {
+	ch := func(v uint32) uint32 { return min(v+n, 0xff) }
+	return ch(c>>16&0xff)<<16 | ch(c>>8&0xff)<<8 | ch(c&0xff)
+}
+
+func popAccent(kind string, pc PopupColors) uintptr {
 	switch kind {
 	case "game":
 		return rgb(0x8e, 0xe3, 0x5a) // oyunda yeşili
 	case "request", "accepted":
-		return rgb(0x3e, 0xc8, 0xff)
+		return cref(pc.Second)
 	case "info", "later":
 		return rgb(0xb0, 0xae, 0xb8)
 	}
-	return rgb(0xe4, 0x20, 0x2a) // SaveHarbor kırmızısı
+	return cref(pc.Accent) // SaveHarbor'un vurgu rengi (klasikte kırmızı)
 }
 
 func popFont(px, weight int) uintptr {
@@ -634,20 +675,32 @@ func popPaintWin(pw *popWin) {
 	}()
 
 	W, H := int32(w), int32(h)
-	accent := popAccent(pw.m.Kind)
-	bg := rgb(0x13, 0x13, 0x17)
+	pc := curPopColors()
+	accent := popAccent(pw.m.Kind, pc)
+	bg := cref(pc.Bg)
 	if pw.hover {
-		bg = rgb(0x1b, 0x1b, 0x22)
+		bg = cref(pc.BgHover)
 	}
 	popFill(dc, popRect{0, 0, W, H}, bg)
 	popFill(dc, popRect{0, 0, int32(ScaleDPI(4)), H}, accent) // soldaki renk çizgisi
 
-	// İnce çerçeve (kesik köşeyle birlikte).
+	// İnce çerçeve (klasikte kesik köşeyle; Liman'da köşeleri Windows yuvarlar).
 	c := int32(ScaleDPI(14))
-	pen, _, _ := procPopCreatePen.Call(0, 1, rgb(0x34, 0x32, 0x3c))
+	if pc.Rounded {
+		c = 0
+	}
+	pen, _, _ := procPopCreatePen.Call(0, 1, cref(pc.Border))
 	oldPen, _, _ := procPopSelectObject.Call(dc, pen)
-	pts := []point{{0, 0}, {W - c - 1, 0}, {W - 1, c}, {W - 1, H - 1}, {0, H - 1}, {0, 0}}
-	procPopPolyline.Call(dc, uintptr(unsafe.Pointer(&pts[0])), uintptr(len(pts)))
+	if pc.Rounded {
+		r := int32(ScaleDPI(14))
+		hollow, _, _ := procGetStockObject.Call(5) // NULL_BRUSH
+		ob, _, _ := procPopSelectObject.Call(dc, hollow)
+		procRoundRect.Call(dc, 0, 0, uintptr(W), uintptr(H), uintptr(r), uintptr(r))
+		procPopSelectObject.Call(dc, ob)
+	} else {
+		pts := []point{{0, 0}, {W - c - 1, 0}, {W - 1, c}, {W - 1, H - 1}, {0, H - 1}, {0, 0}}
+		procPopPolyline.Call(dc, uintptr(unsafe.Pointer(&pts[0])), uintptr(len(pts)))
+	}
 	procPopSelectObject.Call(dc, oldPen)
 	procPopDeleteObject.Call(pen)
 
@@ -656,7 +709,7 @@ func popPaintWin(pw *popWin) {
 	// Yuvarlak avatar (baş harfler).
 	d := int32(ScaleDPI(46))
 	ax, ay := int32(ScaleDPI(18)), (H-d)/2
-	ab, _, _ := procPopCreateSolidBrush.Call(rgb(0x26, 0x25, 0x2d))
+	ab, _, _ := procPopCreateSolidBrush.Call(cref(pc.Avatar))
 	ring, _, _ := procPopCreatePen.Call(0, uintptr(ScaleDPI(2)), accent)
 	ob, _, _ := procPopSelectObject.Call(dc, ab)
 	op, _, _ := procPopSelectObject.Call(dc, ring)
@@ -681,7 +734,7 @@ func popPaintWin(pw *popWin) {
 		dtEditCtl  = 0x2000
 		dtEndEll   = 0x8000
 	)
-	popText(dc, pw.m.Initials, popRect{ax, ay, ax + d, ay + d}, rgb(0xf2, 0xf0, 0xf5), fIni, dtCenter|dtVCenter|dtSingle|dtNoPrefix)
+	popText(dc, pw.m.Initials, popRect{ax, ay, ax + d, ay + d}, cref(pc.Title), fIni, dtCenter|dtVCenter|dtSingle|dtNoPrefix)
 
 	tx := ax + d + int32(ScaleDPI(14))
 	right := W - int32(ScaleDPI(16))
@@ -691,11 +744,11 @@ func popPaintWin(pw *popWin) {
 		kicker += fmt.Sprintf(" · %d", pw.m.n)
 	}
 	popText(dc, kicker, popRect{tx, y, right - int32(ScaleDPI(70)), y + int32(ScaleDPI(14))}, accent, fKick, dtSingle|dtEndEll|dtNoPrefix)
-	popText(dc, "SAVEHARBOR", popRect{right - int32(ScaleDPI(70)), y, right, y + int32(ScaleDPI(14))}, rgb(0x5c, 0x5a, 0x66), fKick, dtSingle|dtNoPrefix|0x2) // DT_RIGHT
+	popText(dc, "SAVEHARBOR", popRect{right - int32(ScaleDPI(70)), y, right, y + int32(ScaleDPI(14))}, cref(pc.Kicker), fKick, dtSingle|dtNoPrefix|0x2) // DT_RIGHT
 	y += int32(ScaleDPI(16))
-	popText(dc, pw.m.Title, popRect{tx, y, right, y + int32(ScaleDPI(20))}, rgb(0xf4, 0xf2, 0xf7), fTitle, dtSingle|dtEndEll|dtNoPrefix)
+	popText(dc, pw.m.Title, popRect{tx, y, right, y + int32(ScaleDPI(20))}, cref(pc.Title), fTitle, dtSingle|dtEndEll|dtNoPrefix)
 	y += int32(ScaleDPI(21))
-	bodyColor := rgb(0xc4, 0xc2, 0xcc)
+	bodyColor := cref(pc.Body)
 	if pw.m.Kind == "game" {
 		bodyColor = accent
 	}
@@ -717,15 +770,15 @@ func popPaintWin(pw *popWin) {
 	}
 	for i, a := range pw.m.Actions {
 		r := rects[i]
-		fill, text := rgb(0x26, 0x25, 0x2d), rgb(0xe6, 0xe4, 0xec)
+		fill, text := pc.Button, pc.ButtonText
 		if a.Primary {
-			fill, text = accent, rgb(0xff, 0xff, 0xff)
+			fill, text = RGB(uint32(accent)), 0xffffff // accent COLORREF -> 0xRRGGBB
 		}
 		if pw.hotBtn == i {
-			fill = fill + rgb(0x10, 0x10, 0x10)
+			fill = lighten(fill, 0x10)
 		}
-		popFill(dc, r, fill)
-		popText(dc, a.Label, r, text, fKick, dtCenter|dtVCenter|dtSingle|dtNoPrefix)
+		popFill(dc, r, cref(fill))
+		popText(dc, a.Label, r, cref(text), fKick, dtCenter|dtVCenter|dtSingle|dtNoPrefix)
 		pw.btns = append(pw.btns, r)
 	}
 	// Geri sayım çizgisi (davetin kalan süresi).
