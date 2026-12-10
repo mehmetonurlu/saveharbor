@@ -167,7 +167,8 @@ func main() {
 	go func() { time.Sleep(30 * time.Second); a.autoCrashReport() }()
 
 	// ---- pencere
-	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF09090B") // açılışta beyaz parlama olmasın
+	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", webviewBackground(a.settings())) // açılışta beyaz parlama olmasın
+	startIcon, _ := themeIcon(a.settings().themeName())
 	sw, sh := winx.ScreenSize()
 	ww, wh := winx.ScaleDPI(1440), winx.ScaleDPI(900)
 	if ww > sw*92/100 {
@@ -180,7 +181,7 @@ func main() {
 		DataPath:  a.path("webview"),
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title: "SaveHarbor", Width: uint(ww), Height: uint(wh), IconId: iconID, Center: true, Hidden: trayOnly || behind,
+			Title: "SaveHarbor", Width: uint(ww), Height: uint(wh), IconId: uint(startIcon), Center: true, Hidden: trayOnly || behind,
 		},
 	})
 	if w == nil {
@@ -195,14 +196,15 @@ func main() {
 		markBootOK() // güncellemeyi yapan eski sürüm bunu bekliyor
 	}
 	w.SetSize(winx.ScaleDPI(1100), winx.ScaleDPI(700), webview2.HintMin)
-	winx.SetTitleBarDark(a.hwnd)
 	if behind {
 		winx.ShowBehind(a.hwnd)
 		a.w.SetVisible(true)
 	}
 
 	// ---- tepsi
-	a.tray = winx.NewTray(iconID, "SaveHarbor")
+	a.tray = winx.NewTray(startIcon, "SaveHarbor")
+	a.applyThemeUI()               // 0.9.6: başlık çubuğu, pencere/tepsi ikonu ve kartlar temaya göre
+	go a.syncThemeShortcuts(false) // kurulum kısayolu yeniden yazdıysa Liman ikonunu geri ver
 	a.tray.OnOpen = a.show
 	a.tray.OnBalloonClick = a.onBalloonClick
 	a.tray.Menu = a.trayMenu
