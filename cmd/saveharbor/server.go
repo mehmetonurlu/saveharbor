@@ -550,6 +550,9 @@ func (a *App) hUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	})
+	if _, changed := b["hidden"]; changed && a.soc != nil {
+		a.soc.Kick() // 1.0.1: gizlenen oyun açıksa arkadaşlardaki "oynuyor" durumu hemen kalksın
+	}
 	a.save()
 	if limitChanged { // sınır küçüldüyse fazlası şimdi temizlenir (sabitliler kalır)
 		go a.applyLimit(id)

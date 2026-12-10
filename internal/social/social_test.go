@@ -563,3 +563,15 @@ func TestEmailFallbackBeforeNewRules(t *testing.T) {
 		t.Fatal("eski kurallarla e-postayla bulunamadı:", p, err)
 	}
 }
+
+// 1.0.1: eski sürümdeki arkadaş oyun olmayan bir programı "oynuyor" diye yayınlasa da bildirim olmaz.
+func TestNoGameNoticeForNonGamePrograms(t *testing.T) {
+	old, cur := &Tree{}, &Tree{}
+	_ = old.Apply(Event{Type: "put", Path: "/", Data: json.RawMessage(`{"fr":{"a":{"n":"Ali"},"b":{"n":"Bora"}}}`)})
+	_ = cur.Apply(Event{Type: "put", Path: "/", Data: json.RawMessage(`{"fr":{"a":{"n":"Ali"},"b":{"n":"Bora"}},
+		"st":{"a":{"s":"game","g":"Microsoft 365 Apps for enterprise - tr-tr"},"b":{"s":"game","g":"Forza Horizon 5"}}}`)})
+	out, _ := diff(old, cur, "me", "")
+	if len(out) != 1 || out[0].From != "b" || out[0].Body != "Forza Horizon 5" {
+		t.Fatalf("yalnızca gerçek oyun bildirilmeli: %+v", out)
+	}
+}

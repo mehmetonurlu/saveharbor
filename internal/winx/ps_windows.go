@@ -216,6 +216,8 @@ type XboxGame struct {
 func XboxGames() []XboxGame {
 	s := `$ErrorActionPreference = 'SilentlyContinue'
 $out = @()
+$start = @{}
+try { Get-StartApps | ForEach-Object { if ($_.AppID) { $start[[string]$_.AppID] = [string]$_.Name } } } catch {}
 Get-AppxPackage -PackageTypeFilter Main | Where-Object { -not $_.IsFramework -and $_.InstallLocation -and (Test-Path -LiteralPath (Join-Path $_.InstallLocation 'MicrosoftGame.config')) } | ForEach-Object {
   $p = $_
   $app = ''; $title = ''
@@ -225,7 +227,10 @@ Get-AppxPackage -PackageTypeFilter Main | Where-Object { -not $_.IsFramework -an
     $t = [string]$cfg.Game.ShellVisuals.DefaultDisplayName
     if ($t -and -not $t.StartsWith('ms-resource')) { $title = $t }
   } catch {}
-  if (-not $title -or $title.StartsWith('ms-resource')) { $title = $p.Name }
+  if (-not $title -or $title.StartsWith('ms-resource')) {
+    $sa = $start[$p.PackageFamilyName + '!' + $app]
+    if ($sa -and -not $sa.StartsWith('ms-resource')) { $title = $sa } else { $title = $p.Name }
+  }
   $out += [pscustomobject]@{ name = $title; pfn = $p.PackageFamilyName; app = $app; dir = $p.InstallLocation }
 }
 [IO.File]::WriteAllText(%%OUT%%, (ConvertTo-Json -InputObject @($out) -Depth 3), [Text.Encoding]::UTF8)`

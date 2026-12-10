@@ -115,7 +115,9 @@ func (a *App) initSocial() {
 	a.initCoop()
 }
 
-// playStatus arkadaşlara gösterilecek oyun (en önce açılan).
+// playStatus arkadaşlara gösterilecek oyun (en önce açılan). Birlikte Oyna da bunu kullanır (coopGame).
+// 1.0.1: gizli oyunlar ve oyun olmadığı bilinen programlar arkadaşlara hiç gösterilmez; süreleri yine sayılır.
+// Yalnızca gizli bir oyun açıksa kullanıcı arkadaşlarına "çevrimiçi" görünür.
 func (a *App) playStatus() social.Status {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -123,7 +125,7 @@ func (a *App) playStatus() social.Status {
 	var first time.Time
 	for id, since := range a.running {
 		g, ok := a.data.Games[id]
-		if !ok {
+		if !ok || !sharePlaying(g) {
 			continue
 		}
 		if first.IsZero() || since.Before(first) {
@@ -683,3 +685,9 @@ func (a *App) socialTrayText() string {
 }
 
 var errBadPerson = i18n.E("invalid person")
+
+// sharePlaying bu oyun açıkken arkadaşlara "oynuyor" denebilir mi (Birlikte Oyna için de)?
+// Gizli oyunlar (1.0.1) ve oyun olmadığı bilinen programlar paylaşılmaz (kullanıcı oyun dediyse paylaşılır).
+func sharePlaying(g *Game) bool {
+	return g != nil && !g.Hidden && (userVouched(g) || !knownNonGame(g))
+}

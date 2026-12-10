@@ -679,7 +679,7 @@ function openGameCtx(id, x, y) {
   if (!g.missing && !isRunning(g.id)) items.push(`<button data-act="ctxPlay" data-id="${g.id}"><b>${I.play}${tx("Play")}</b></button>`);
   items.push(`<button data-act="ctxOpen" data-id="${g.id}"><b>${I.search}${tx("Open game page")}</b></button>`);
   items.push(`<button data-act="ctxFav" data-id="${g.id}"><b>${I.star}${g.favorite ? tx("Remove from favorites") : tx("Add to favorites")}</b></button>`);
-  items.push(`<button data-act="ctxHide" data-id="${g.id}"><b>${I.x}${g.hidden ? tx("Unhide") : tx("Hide")}</b><span>${tx("Stays in the library under the Hidden filter.")}</span></button>`);
+  items.push(`<button data-act="ctxHide" data-id="${g.id}"><b>${I.x}${g.hidden ? tx("Unhide") : tx("Hide")}</b><span>${tx("Stays in the library under the Hidden filter; friends don't see you playing it.")}</span></button>`);
   items.push(`<button data-act="remove" data-id="${g.id}" ${isRunning(g.id) ? 'disabled' : ''}><b style="color:var(--err)">${I.trash}${tx("Remove from library")}</b><span>${tx("The game and its saves stay on your disk; scans won't add it back.")}</span></button>`);
   const m = document.createElement('div');
   m.id = 'ctxMenu';
@@ -1303,7 +1303,7 @@ const ACT = {
   tab: (d) => { location.hash = `#/game/${S.detailId}/${d.k}`; },
   filter: (d) => { S.filter = d.k; renderLibrary(); },
   fav: async (d) => { const g = byId(d.id); g.favorite = !g.favorite; route(); await act(() => api(`/api/games/${d.id}/update`, { favorite: g.favorite })); },
-  hide: async (d) => { const g = byId(d.id); await act(() => api(`/api/games/${d.id}/update`, { hidden: !g.hidden }), g.hidden ? tx("The game is visible again.") : tx("Game hidden (Library → Hidden).")); },
+  hide: async (d) => { const g = byId(d.id); await act(() => api(`/api/games/${d.id}/update`, { hidden: !g.hidden }), g.hidden ? tx("The game is visible again.") : tx("Game hidden (Library → Hidden). Your friends won't see you playing it.")); },
   remove: async (d) => {
     closeCtx();
     const g = byId(d.id);

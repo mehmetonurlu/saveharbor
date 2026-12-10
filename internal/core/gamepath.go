@@ -162,35 +162,3 @@ func CleanGameName(name string) string {
 
 // IsPatchName ad bir yama/çeviri kurulumuna mı ait?
 func IsPatchName(name string) bool { return CleanGameName(name) != strings.TrimSpace(name) }
-
-// neverGameExe hiçbir zaman "oyun oynanıyor" sayılmayacak programlar: mağaza istemcileri, yardımcılar,
-// çökme bildiricileri, güncelleyiciler, kaldırıcılar… Bir oyun klasörü yanlış/genel olsa bile bunlar
-// oyunu "açık" göstermesin.
-var neverGameExact = map[string]bool{
-	"steam.exe": true, "steamwebhelper.exe": true, "steamservice.exe": true, "steamerrorreporter.exe": true,
-	"steamerrorreporter64.exe": true, "gameoverlayui.exe": true, "gameoverlayui64.exe": true,
-	"epicgameslauncher.exe": true, "epicwebhelper.exe": true, "eadesktop.exe": true, "eabackgroundservice.exe": true,
-	"eaconnect_microsoft.exe": true, "origin.exe": true, "originwebhelperservice.exe": true, "galaxyclient.exe": true,
-	"galaxyclient helper.exe": true, "galaxycommunication.exe": true, "gogalaxynotifications.exe": true,
-	"ubisoftconnect.exe": true, "upc.exe": true, "uplaywebcore.exe": true, "ubisoftgamelauncher.exe": true,
-	"battle.net.exe": true, "agent.exe": true, "riotclientservices.exe": true, "riotclientux.exe": true,
-	"riotclientuxrender.exe": true, "riotclientcrashhandler.exe": true, "vgc.exe": true, "vgtray.exe": true,
-	"msedgewebview2.exe": true, "msedge.exe": true, "cefsharp.browsersubprocess.exe": true,
-	"discord.exe": true, "obs64.exe": true, "nvcontainer.exe": true, "nvidia share.exe": true,
-	"tlauncher.exe": true, "minecraftlauncher.exe": true, "saveharbor.exe": true,
-	"explorer.exe": true, "cmd.exe": true, "conhost.exe": true, "powershell.exe": true,
-}
-
-var reNeverGame = regexp.MustCompile(`(?i)(crash|reporter|errorreport|bugsplat|updater|update|uninst|unins\d*|redist|vcredist|dxsetup|directx|dotnet|setup|install|helper|service|overlay|anticheat|easyanticheat|beservice|battleye|launcherpatcher|webhelper|cefprocess|subprocess|notifier|^tray|[_.-]tray$|trayicon)`)
-
-// NeverGameProcess exe adı (yol ya da sadece ad) asla oyun sayılmayacak bir program mı?
-func NeverGameProcess(exe string) bool {
-	n := strings.ToLower(exe)
-	if i := strings.LastIndexAny(n, `\/`); i >= 0 {
-		n = n[i+1:]
-	}
-	if neverGameExact[n] {
-		return true
-	}
-	return reNeverGame.MatchString(strings.TrimSuffix(n, ".exe"))
-}

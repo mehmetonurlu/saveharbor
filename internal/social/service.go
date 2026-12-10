@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"saveharbor/internal/core"
 	"saveharbor/internal/i18n"
 )
 
@@ -709,7 +710,8 @@ func diff(old, cur *Tree, me, viewing string) (out []Notice, newFriend bool) {
 	for k, v := range nSt {
 		m, _ := v.(map[string]any)
 		om := Sub(oSt, k)
-		if Str(m, "s") == "game" && Str(m, "g") != "" && (Str(om, "s") != "game" || Str(om, "g") != Str(m, "g")) {
+		// 1.0.1: eski sürümdeki arkadaş oyun olmayan bir programı "oynuyor" diye yayınlayabilir: bildirim olmaz.
+		if Str(m, "s") == "game" && Str(m, "g") != "" && !core.NonGameName(Str(m, "g")) && (Str(om, "s") != "game" || Str(om, "g") != Str(m, "g")) {
 			if _, isFriend := nFr[k]; isFriend {
 				out = append(out, Notice{Kind: "game", Text: i18n.Tf("%s is playing %s now.", nameOr(Str(Sub(nFr, k), "n")), Str(m, "g")), Route: "#/friends",
 					Who: nameOr(Str(Sub(nFr, k), "n")), Body: Str(m, "g"), From: k})
@@ -773,6 +775,10 @@ func (s *Service) View() View {
 		if hb > 0 && now-hb < OnlineWindow.Milliseconds() {
 			switch Str(sm, "s") {
 			case "game":
+				if core.NonGameName(Str(sm, "g")) { // 1.0.1: eski sürümden gelen oyun dışı program: sadece çevrimiçi
+					f.State = "online"
+					break
+				}
 				f.State, f.Game, f.AppID, f.GameSince = "game", Str(sm, "g"), int(Num(sm, "a")), Num(sm, "gs")
 				f.GameKey, f.Lan, f.Store = Str(sm, "k"), Str(sm, "l"), Str(sm, "m")
 			case "on":

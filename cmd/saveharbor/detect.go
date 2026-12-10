@@ -21,8 +21,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"saveharbor/internal/core"
 	"saveharbor/internal/i18n"
@@ -104,6 +102,13 @@ func (ex *exclusions) add(p string) {
 
 func (ex *exclusions) excluded(dir string) bool {
 	l := strings.ToLower(strings.TrimRight(filepath.Clean(dir), `\/`)) + `\`
+	// 1.0.1: "C:\Program Files\Microsoft Office", "...\Microsoft OneDrive" gibi "Microsoft …" klasörleri de
+	// (eskiden yalnızca tam adı "Microsoft" olan klasör dışlanıyordu).
+	// "Microsoft Games" / "Microsoft Studios" (kutulu Age of Empires, Flight Simulator X…) dışlanmaz.
+	if strings.Contains(l, `\microsoft `) && !strings.Contains(l, `\microsoft games\`) &&
+		!strings.Contains(l, `\microsoft studios\`) && !strings.Contains(l, `flight simulator`) {
+		return true
+	}
 	for _, p := range ex.prefixes {
 		if strings.HasPrefix(l, p) {
 			return true
@@ -117,53 +122,8 @@ func (ex *exclusions) excluded(dir string) bool {
 	return false
 }
 
-var nonGameWords = []string{
-	"unity hub", "unity editor", "unreal engine", "epic games launcher", "gog galaxy", "ubisoft connect",
-	"riot client", "nvidia", "amd software", "obs studio", "blender", "visual studio", "redistributable",
-	"directx", "runtime", "microsoft edge", "microsoft visual", "microsoft .net", "microsoft office", "microsoft teams",
-	"driver package", "audio driver", "graphics driver", "display driver", "usb driver", "chipset driver",
-	"printer driver", "realtek", "intel(r)", "synaptics", "python", "java(tm)", "java se", "node.js", "discord", "spotify", "google chrome", "mozilla firefox",
-	"zoom workplace", "winrar", "7-zip", "vlc media", "geforce", "msi afterburner", "rivatuner", "hızlı indir",
-	"saveharbor", "playnite", "ludusavi", "steam mover", "steelseries", "logitech g hub", "razer synapse",
-	"corsair icue", "armoury crate", "notion", "slack", "whatsapp", "telegram",
-}
-
-// Sadece tam bu isimdeki programlar (oyun isimlerinde geçebildikleri için).
-var nonGameExact = map[string]bool{"steam": true, "origin": true, "ea app": true, "ea desktop": true, "battle.net": true,
-	"uplay": true, "xbox": true, "riot vanguard": true, "ea": true, "gog galaxy 2.0": true}
-
-func nonGameName(name string) bool {
-	l := strings.ToLower(strings.TrimSpace(name))
-	if nonGameExact[l] {
-		return true
-	}
-	for _, w := range nonGameWords {
-		if containsWord(l, w) {
-			return true
-		}
-	}
-	return false
-}
-
-// containsWord w, l içinde kelime olarak geçiyor mu ("slack" → "Slacker" değil; eskiden "Driver: San Francisco"
-// gibi oyunlar "driver" yüzünden siliniyordu).
-func containsWord(l, w string) bool {
-	isLetter := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
-	for from := 0; ; {
-		i := strings.Index(l[from:], w)
-		if i < 0 {
-			return false
-		}
-		i += from
-		j := i + len(w)
-		before, _ := utf8.DecodeLastRuneInString(l[:i])
-		after, _ := utf8.DecodeRuneInString(l[j:])
-		if (i == 0 || !isLetter(before)) && (j == len(l) || !isLetter(after)) {
-			return true
-		}
-		from = i + 1
-	}
-}
+// nonGameName ad oyun olmayan bilinen bir programı mı gösteriyor? Liste: internal/core/nongame.go (1.0.1).
+func nonGameName(name string) bool { return core.NonGameName(name) }
 
 // ---------------------------------------------------------------- "bu klasör oyun mu?"
 
@@ -528,6 +488,11 @@ func uninstallRegistry(ex *exclusions) []candidate {
 				}
 			}
 			pub := strings.ToLower(winx.RegString(h, p, "Publisher", s.view))
+			// 1.0.1: Microsoft, NVIDIA, Google… yayıncılı programlar ancak klasörde güçlü bir oyun izi varsa
+			// (eski kutulu Microsoft oyunları gibi) aday olur. "Microsoft 365", "OneDrive" vb. böyle elenir.
+			if core.NonGamePublisher(pub) && gameScore(loc) < 80 {
+				continue
+			}
 			uninst := winx.RegString(h, p, "UninstallString", s.view)
 			c := candidate{Dir: loc, Name: name, NameSource: "registry", Source: "registry"}
 			switch {
@@ -696,6 +661,11 @@ func (a *App) scan() {
 		if seen[key] || ignored[key] {
 			continue
 		}
+		if candidateNonGame(c) { // 1.0.1: oyun olmayan bilinen programlar (core/nongame.go)
+			if g, has := a.game(gameID(c.Dir)); !has || !userVouched(g) {
+				continue
+			}
+		}
 		if isCreative(c.Name, c.Dir) { // Adobe, Blender, CAD… (0.9.1)
 			// 0.9.2: kullanıcı geri getirdiyse (Keep) kayıt güncellenmeye devam etsin
 			if g, has := a.game(gameID(c.Dir)); !has || !g.Keep {
@@ -761,6 +731,13 @@ func (a *App) scan() {
 			continue // kullanıcı Ayarlar'dan geri getirdi (0.9.2)
 		}
 		if g.Source != "manual" && !g.Favorite && len(g.UserRules) == 0 && isCreative(g.Name, g.InstallDir) {
+			wrong = append(wrong, g.ID)
+			creative = append(creative, g.ID)
+			continue
+		}
+		// 1.0.1: oyun olmadığı bilinen programlar (Microsoft 365, Wallpaper Engine, Xbox uygulaması…) hangi
+		// kaynaktan gelmiş olursa olsun çıkarılır; "Kütüphaneden kaldırılanlar"dan geri getirilebilir.
+		if !userVouched(g) && knownNonGame(g) {
 			wrong = append(wrong, g.ID)
 			creative = append(creative, g.ID)
 			continue
@@ -1112,6 +1089,38 @@ func applyStore(g *Game, c candidate) bool {
 
 // genericParent oyun klasörü olamayacak genel klasörler (sürücü kökü, Program Files, AppData, Games…).
 func genericParent(p string) bool { return core.GenericGameDir(p) }
+
+// userVouched kullanıcı bu kaydın oyun olduğunu kendisi söylemiş mi (elle ekleme, "Geri getir", favori,
+// kendi save klasörü, kendi verdiği ad)? Öyleyse otomatik listeler ona dokunmaz.
+func userVouched(g *Game) bool {
+	return g != nil && (g.Keep || g.Source == "manual" || g.Favorite || len(g.UserRules) > 0 || g.NameSource == "user")
+}
+
+// candidateNonGame tarama adayı merkezi listeye göre oyun olmayan bir program mı (Steam appid, Xbox paketi, ad)?
+// Kullanıcı geri getirdiyse tarama onu yine de görür (userVouched kontrolü çağıranda).
+func candidateNonGame(c candidate) bool {
+	switch {
+	case c.Store == "steam" && core.NonGameSteamApp(c.StoreID):
+		return true
+	case c.Store == "xbox" && core.NonGameXboxPackage(c.StoreID):
+		return true
+	}
+	return c.Name != "" && nonGameName(c.Name)
+}
+
+// knownNonGame kayıt merkezi listeye (core/nongame.go) göre oyun olmayan bir programı mı gösteriyor?
+func knownNonGame(g *Game) bool {
+	if g == nil || g.Source == "minecraft" {
+		return false
+	}
+	switch {
+	case g.Store == "steam" && core.NonGameSteamApp(g.StoreID):
+		return true
+	case g.Store == "xbox" && core.NonGameXboxPackage(g.StoreID):
+		return true
+	}
+	return core.NonGameName(g.Name)
+}
 
 // isCreative ad ya da klasördeki program bir yaratıcı/profesyonel yazılımı mı gösteriyor (0.9.1)?
 func isCreative(name, dir string) bool {

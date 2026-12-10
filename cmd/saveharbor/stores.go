@@ -102,8 +102,6 @@ func steamActiveUser(root string) string {
 	return best
 }
 
-var steamTools = map[string]bool{"228980": true, "250820": true, "1070560": true, "1391110": true, "1628350": true, "1493710": true, "2180100": true, "1826330": true, "961940": true}
-
 func steamGames() []candidate {
 	root := steamRoot()
 	if root == "" {
@@ -118,7 +116,7 @@ func steamGames() []candidate {
 			id, name, dir := app.Str("appid"), app.Str("name"), app.Str("installdir")
 			flags, _ := strconv.Atoi(app.Str("StateFlags"))
 			ln := strings.ToLower(name)
-			if id == "" || dir == "" || flags&4 == 0 || steamTools[id] || strings.Contains(ln, "redistributable") ||
+			if id == "" || dir == "" || flags&4 == 0 || strings.Contains(ln, "redistributable") ||
 				strings.HasPrefix(ln, "proton") || strings.HasPrefix(ln, "steam linux runtime") || ln == "steamvr" {
 				continue
 			}
@@ -366,6 +364,8 @@ func xboxGames() []candidate {
 		if x.Dir == "" || x.PFN == "" || x.App == "" {
 			continue
 		}
+		// 1.0.1: Xbox uygulaması, Game Bar, Gaming Services… oyun gibi işaretli olabilir ama oyun değildir.
+		// Bunlar tarama sırasında elenir (detect.go, candidateNonGame): kullanıcı geri getirdiyse kalabilsin.
 		out = append(out, candidate{Dir: filepath.Clean(x.Dir), Name: x.Name, NameSource: "xbox", Source: "xbox", Store: "xbox",
 			StoreID: x.PFN, LaunchURI: `shell:AppsFolder\` + x.PFN + "!" + x.App})
 	}

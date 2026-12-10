@@ -3,6 +3,15 @@
 [← Back to the README](../README.md)
 
 
+**1.0.1** — programs that aren't games stay out of "playing", hidden games stay private
+- **One list of programs that aren't games** (`internal/core/nongame.go`): exe names, Steam appids (Wallpaper Engine, Lossless Scaling, Soundpad, OBS Studio, 3DMark, Blender), Xbox system packages (Xbox app, Game Bar, Gaming Services, Microsoft Store), publishers (Microsoft, NVIDIA, Google… only when the folder shows no strong sign of a game) and display names (Microsoft 365, OneDrive, GameInput, browsers, chat, office, antivirus, cloud, developer tools). It's used when scanning, when deciding whether a game is running, when telling friends what you play and when a friend's status arrives.
+- Names that are also everyday words (Copilot, Audacity, Parsec, Postman, Vivaldi, Game Bar) only match on their own or followed by a version number, so a game called "Copilot Sim" is still a game.
+- `\Microsoft …` folders (Office, OneDrive, GameInput…) are no longer scanned; Microsoft Games, Microsoft Studios and Flight Simulator still are. Services whose exe ends in "Svc" never count as a running game.
+- Entries added by mistake earlier move to Settings → Removed from the library with their playtime and can be brought back. Games you added yourself, brought back, favorited, renamed or gave a save folder are never touched; a game you brought back keeps being updated by scans.
+- **Hidden games:** playtime still counts, but friends don't see you playing them and Play Together doesn't use them. Hiding a running game updates your status right away. The hide menu and message say so.
+- **Friends on an older version:** if they broadcast one of these programs as "playing", you get no notification and they show as online.
+- Xbox games whose name can't be read use the Start menu name instead of a package ID.
+
 **1.0.0** — Harbor theme, colors of your own, and everything from 0.9.6
 - **Harbor theme:** Settings → Appearance switches SaveHarbor to a navy-and-teal look with rounded cards, the Inter font, an icon-only rail with a gliding highlight, your account in the top bar and thin sea lines at the bottom of the window. Motion is calm: pages and side panels slide in once, dialogs and toasts fade, the tab underline glides. Windows' "Show animations" setting turns motion off. Switching shows a short curtain with the new logo.
 - **The program changes, not just the page:** window and tray icon, title bar colors, notification cards (rounded in Harbor) and SaveHarbor's icon on the desktop, Start menu, a pinned taskbar shortcut and Settings → Apps follow the theme. The exe carries both icons; the setup wizard keeps the chosen one, and SaveHarbor restores it at start if a shortcut was rewritten.
