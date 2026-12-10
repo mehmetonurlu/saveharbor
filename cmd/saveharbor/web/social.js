@@ -8,7 +8,7 @@
 'use strict';
 /* SaveHarbor · Friends and chat — made by Mehmet Onurlu with Claude */
 
-Object.assign(S, { soc: null, socRev: -1, ftab: 'friends', chat: null });
+Object.assign(S, { soc: null, socRev: -1, ftab: 'friends', chat: null, pview: null });
 
 const IS = {
   people: '<svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7.5 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM9 13c-4 0-7 2-7 4.5V20h14v-2.5C16 15 13 13 9 13zm7.5 0c-.6 0-1.2.1-1.8.2 1.4 1 2.3 2.4 2.3 4.3V20h5v-2.5c0-2.5-2.5-4.5-5.5-4.5z"/></svg>',
@@ -71,20 +71,22 @@ function socialBadge() {
 // ---------------------------------------------------------------- sayfa
 function friendsKey(sub) { return sub || 'friends'; }
 
-function renderFriends(sub) {
+function renderFriends(sub, arg) {
   $('#crumb').textContent = '// ' + tx("FRIENDS");
   const v = $('#view');
-  const key = friendsKey(sub);
+  const isProf = sub === 'u' && /^[A-Za-z0-9]{1,128}$/.test(arg || '');
+  const key = isProf ? 'u/' + arg : friendsKey(sub);
   const s = S.soc;
   if (!s || !s.signedIn || !s.configured) { v.dataset.fr = ''; v.innerHTML = friendsGateHTML(); return; }
   const isChat = /^(dm-|g-)/.test(sub || '');
   if (['requests', 'blocked'].includes(sub)) S.ftab = sub;
-  else if (!isChat) S.ftab = 'friends';
+  else if (!isChat && !isProf) S.ftab = 'friends';
   if (v.dataset.fr === key && $('#frSide')) { updateFriends(); return; }
   v.dataset.fr = key;
   v.innerHTML = `<div class="fr-page"><aside class="fr-side" id="frSide"></aside><section class="fr-main" id="frMain"></section></div>`;
+  S.chat = null; S.pview = null;
   if (isChat) openChat(sub);
-  else S.chat = null;
+  else if (isProf) openProfile(arg);
   updateFriends(true);
 }
 
@@ -110,7 +112,10 @@ function updateFriends(first) {
   if (S.chat) {
     if (first || !$('#chatMsgs')) main.innerHTML = chatShellHTML();
     updateChatHead();
+    updateMute();
     checkChatNew();
+  } else if (S.pview) {
+    if (first || S.pview.dirty) { main.innerHTML = profViewHTML(); S.pview.dirty = false; }
   } else main.innerHTML = overviewHTML();
   SHMotion.after();
 }
@@ -163,7 +168,8 @@ function overviewHTML() {
 
 function friendRow(f) {
   const game = f.state === 'game' && f.appId ? `<img class="cap" src="${capsule(f.appId)}" alt="" onerror="this.remove()">` : '';
-  return `<div class="row fr-row ${f.state}" data-ctx-uid="${esc(f.uid)}">
+  // 1.1.0: satıra sol tık sohbeti açar (satırdaki düğmeler kendi işini yapar)
+  return `<div class="row fr-row fr-click ${f.state}" data-ctx-uid="${esc(f.uid)}" data-act="dm" data-uid="${esc(f.uid)}" title="${tx("Click to chat · right-click for more")}">
     <span class="avw">${avHTML(f.name, f.photo)}<i class="dot ${f.state}"></i></span>
     <div class="grow"><div class="t">${esc(f.name)}</div><div class="s">${statusText(f)}</div></div>${game}
     ${typeof coopBtnHTML === 'function' ? coopBtnHTML(f) : ''}
@@ -188,12 +194,12 @@ function friendListHTML() {
 function requestsHTML() {
   const s = S.soc;
   const inc = (s.incoming || []).map((p) => `<div class="row fr-row"><span class="avw">${avHTML(p.name, p.photo)}</span>
-      <div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${tx("Sent you a request")} · ${esc(fmtAgo(new Date(p.at)))}</div></div>
+      <div class="grow"><div class="t"><a class="plink" href="#/friends/u/${esc(p.uid)}" title="${tx("See profile")}">${esc(p.name)}</a></div><div class="s">${tx("Sent you a request")} · ${esc(fmtAgo(new Date(p.at)))}</div></div>
       <button class="btn small" data-act="accept" data-uid="${esc(p.uid)}">${tx("Accept")}</button>
       <button class="btn outline small" data-act="reject" data-uid="${esc(p.uid)}">${tx("Decline")}</button>
       <button class="iconbtn sm" data-act="blockAsk" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}" title="${tx("Block")}">${IS.block}</button></div>`).join('');
   const out = (s.outgoing || []).map((p) => `<div class="row fr-row"><span class="avw">${avHTML(p.name, p.photo)}</span>
-      <div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${tx("Waiting for an answer")} · ${esc(fmtAgo(new Date(p.at)))}</div></div>
+      <div class="grow"><div class="t"><a class="plink" href="#/friends/u/${esc(p.uid)}" title="${tx("See profile")}">${esc(p.name)}</a></div><div class="s">${tx("Waiting for an answer")} · ${esc(fmtAgo(new Date(p.at)))}</div></div>
       <button class="btn outline small" data-act="cancelReq" data-uid="${esc(p.uid)}">${tx("Withdraw")}</button></div>`).join('');
   if (!inc && !out) return `<div class="fr-empty"><h3>${tx("No pending requests")}</h3><p>${tx("Friend requests you receive and send show up here.")}</p></div>`;
   return `${inc ? `<div class="fr-grp">${tx("Received")} — ${s.incoming.length}</div><div class="list">${inc}</div>` : ''}
@@ -208,6 +214,54 @@ function blockedHTML() {
       <button class="btn outline small" data-act="unblock" data-uid="${esc(p.uid)}">${tx("Unblock")}</button></div>`).join('')}</div>`;
 }
 
+// ---------------------------------------------------------------- profil (1.1.0)
+async function openProfile(uid) {
+  S.pview = { uid, loading: true, err: '', data: null, rel: '', dirty: true };
+  try {
+    const r = await api(`/api/social/profile/${encodeURIComponent(uid)}`);
+    if (!S.pview || S.pview.uid !== uid) return;
+    S.pview.data = r.profile; S.pview.rel = r.relation;
+  } catch (e) {
+    if (!S.pview || S.pview.uid !== uid) return;
+    S.pview.err = e.message;
+  }
+  S.pview.loading = false; S.pview.dirty = true;
+  updateFriends();
+}
+
+function profViewHTML() {
+  const pv = S.pview;
+  if (!pv) return '';
+  if (pv.loading) return `<div class="prof"><div class="loading">${tx("Loading profile")}</div></div>`;
+  if (pv.err) return `<div class="prof"><div class="fr-empty"><p style="color:var(--err)">${esc(pv.err)}</p><a class="btn outline small" href="#/friends">${tx("Back")}</a></div></div>`;
+  const p = pv.data;
+  const f = friendOf(p.uid);
+  let acts = '';
+  switch (pv.rel) {
+    case 'me': acts = `<a class="btn outline small" href="#/profile">${tx("Edit profile")}</a>`; break;
+    case 'friend': acts = `<button class="btn small" data-act="dm" data-uid="${esc(p.uid)}">${IS.chat}${tx("Message")}</button><button class="iconbtn sm" data-act="friendMenu" data-uid="${esc(p.uid)}" title="${tx("More")}">${IS.more}</button>`; break;
+    case 'sent': acts = `<span class="pill">${tx("Request sent")}</span>`; break;
+    case 'incoming': acts = `<button class="btn small" data-act="accept" data-uid="${esc(p.uid)}">${tx("Accept")}</button><button class="btn outline small" data-act="reject" data-uid="${esc(p.uid)}">${tx("Decline")}</button>`; break;
+    case 'blocked': acts = `<span class="pill red">${tx("You blocked them")}</span>`; break;
+    default: acts = `<button class="btn small" data-act="profRequest" data-uid="${esc(p.uid)}">${I.plus}${tx("Send request")}</button>`;
+  }
+  const sc = p.showcase || [];
+  const total = sc.reduce((n, x) => n + (x.seconds || 0), 0);
+  return `<div class="prof">
+    <div class="prof-head">
+      <span class="avw">${avHTML(p.name, p.photo, 'big')}${f ? `<i class="dot ${f.state}"></i>` : ''}</span>
+      <div class="grow"><div class="kicker">${pv.rel === 'me' ? tx("Your public profile") : tx("SaveHarbor player")}</div>
+        <h2>${esc(p.name)}</h2>
+        ${f ? `<div class="s">${statusText(f)}</div>` : ''}
+        <p class="prof-bio ${p.bio ? '' : 'dim'}">${p.bio ? esc(p.bio) : (pv.rel === 'me' ? tx("You haven't written a bio yet.") : tx("No bio yet."))}</p></div>
+      <div class="prof-acts">${acts}</div>
+    </div>
+    <div class="prof-sec"><h3>${tx("Showcased games")}</h3>${sc.length > 1 ? `<span class="dim">${tx("Total {0}", esc(fmtPlay(total)))}</span>` : ''}</div>
+    ${sc.length ? `<div class="sc-grid">${sc.map((x) => scCardHTML(x, false)).join('')}</div>`
+      : `<p class="dim">${pv.rel === 'me' ? tx("Nothing here yet. In the library, hover over a game and press <b>Showcase</b>.") : tx("Nothing showcased yet.")}</p>`}
+  </div>`;
+}
+
 // ---------------------------------------------------------------- sohbet
 function chatItem(id) { return (S.soc && S.soc.chats || []).find((c) => c.id === id); }
 
@@ -219,7 +273,9 @@ function openChat(id) {
 function chatShellHTML() {
   return `<div class="chat">${connBanner()}<header class="chat-h" id="chatHead"></header>
     <div class="chat-msgs" id="chatMsgs"><div class="loading">${tx("Loading messages")}</div></div>
-    <div class="chat-in"><textarea id="chatText" rows="1" maxlength="2000" placeholder="${tx("Type a message…  (Enter sends · Shift+Enter new line)")}"></textarea>
+    <div class="chat-mute hidden" id="chatMute"></div>
+    <div class="chat-in"><textarea id="chatText" rows="1" maxlength="500" placeholder="${tx("Type a message…  (Enter sends · Shift+Enter new line)")}"></textarea>
+      <span class="chat-count hidden" id="chatCount"></span>
       <button class="btn" data-act="send" title="${tx("Send")}">${IS.send}</button></div></div>`;
 }
 
@@ -237,12 +293,14 @@ function updateChatHead() {
   } else {
     const other = (c && c.other) || S.chat.id.replace('dm-', '').split('-').find((u) => u !== S.soc.uid);
     const f = friendOf(other);
-    av = `<span class="avw">${avHTML(f ? f.name : c && c.name, f && f.photo)}${f ? `<i class="dot ${f.state}"></i>` : ''}</span>`;
+    av = `<a class="avw" href="#/friends/u/${esc(other)}" title="${tx("See profile")}">${avHTML(f ? f.name : c && c.name, f && f.photo)}${f ? `<i class="dot ${f.state}"></i>` : ''}</a>`;
     title = f ? f.name : (c ? c.name : tx("Chat"));
+    S.chat.other = other;
     sub = f ? statusText(f) : `<span class="dim">${tx("No longer your friend")}</span>`;
     btns = f ? `<button class="iconbtn sm" data-act="friendMenu" data-uid="${esc(f.uid)}" title="${tx("More")}">${IS.more}</button>` : '';
   }
-  h.innerHTML = `${av}<div class="grow"><div class="t">${esc(title)}</div><div class="s">${sub}</div></div>${btns}
+  const tt = !isGroup && S.chat.other ? `<a class="plink" href="#/friends/u/${esc(S.chat.other)}" title="${tx("See profile")}">${esc(title)}</a>` : esc(title);
+  h.innerHTML = `${av}<div class="grow"><div class="t">${tt}</div><div class="s">${sub}</div></div>${btns}
     <button class="iconbtn sm" data-act="hideChat" title="${tx("Remove chat from the list")}">${I.x}</button>`;
 }
 
@@ -348,23 +406,58 @@ async function sendMessage() {
   ch.sending = true;
   ta.classList.add('sending');
   try {
+    if (muteLeft() > 0) throw Object.assign(new Error(''), { data: { mutedUntil: S.soc.mutedUntil } });
     await api(`/api/social/chat/${encodeURIComponent(ch.id)}/send`, { text });
-    ta.value = ''; autosize(ta);
+    ta.value = ''; autosize(ta); updateCount(ta);
     ch.lastAt = 0; // kendi mesajımızı da çek
     await checkChatNew();
     const box = $('#chatMsgs');
     if (box) box.scrollTop = box.scrollHeight;
-  } catch (e) { toast(e.message, 'error'); }
+  } catch (e) {
+    if (e.data && e.data.mutedUntil) { if (S.soc) S.soc.mutedUntil = e.data.mutedUntil; updateMute(); }
+    else toast(e.message, 'error');
+  }
   ch.sending = false;
   ta.classList.remove('sending');
   ta.focus();
 }
 
 function autosize(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; }
+// 1.1.0: 500 karakter sınırı yaklaşınca sayaç
+function updateCount(ta) {
+  const c = $('#chatCount');
+  if (!c || !ta) return;
+  const n = [...ta.value].length;
+  c.textContent = `${n}/500`;
+  c.classList.toggle('hidden', n < 400);
+  c.classList.toggle('full', n >= 500);
+}
+// 1.1.0: spam cezası (art arda çok hızlı ya da aynı mesaj): geri sayım
+const muteLeft = () => Math.max(0, ((S.soc && S.soc.mutedUntil) || 0) - Date.now());
+function fmtLeft(ms) {
+  const s = Math.ceil(ms / 1000);
+  if (s < 60) return tx("{0} s", s);
+  const m = Math.ceil(s / 60);
+  if (m < 60) return tx("{0} min", m);
+  const h = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60);
+  return mm ? tx("{0} h {1} min", h, mm) : tx("{0} h", h);
+}
+function updateMute() {
+  const b = $('#chatMute');
+  if (!b) return;
+  const left = muteLeft();
+  b.classList.toggle('hidden', !left);
+  const ta = $('#chatText');
+  if (ta) ta.closest('.chat-in').classList.toggle('muted', !!left);
+  if (!left) return;
+  const long = left > 60000;
+  b.innerHTML = `<b>${tx("Slow down a little")}</b> ${tx("You can write again in {0}.", `<span>${esc(fmtLeft(left))}</span>`)}${long ? `<small>${tx("Spam protection: sending many messages in a row or the same message again and again makes the wait longer each time. It goes back to normal after 30 minutes without hitting the limit.")}</small>` : ''}`;
+}
+setInterval(() => { if ($('#chatMute') && (muteLeft() > 0 || !$('#chatMute').classList.contains('hidden'))) updateMute(); }, 1000);
 document.addEventListener('keydown', (e) => {
   if (e.target && e.target.id === 'chatText' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
 });
-document.addEventListener('input', (e) => { if (e.target && e.target.id === 'chatText') autosize(e.target); });
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'chatText') { autosize(e.target); updateCount(e.target); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') markRead(); });
 
 // ---------------------------------------------------------------- pencereler
@@ -472,8 +565,9 @@ async function friendMenu(uid) {
   if (!f) return;
   const r = await modal(f.name, `<div class="af-card">${avHTML(f.name, f.photo)}<div class="grow"><b>${esc(f.name)}</b><span>${statusText(f)}</span></div></div>
       <p class="note">${f.since ? tx("Friends since {0}.", esc(fmtDate(new Date(f.since), false))) : ''}</p>`,
-  [{ label: tx("Close"), cls: 'outline', value: null }, { label: tx("Block"), cls: 'danger', value: 'block' }, { label: tx("Unfriend"), cls: 'danger', value: 'unfriend' }, { label: tx("Message"), value: 'dm' }]);
+  [{ label: tx("Close"), cls: 'outline', value: null }, { label: tx("Block"), cls: 'danger', value: 'block' }, { label: tx("Unfriend"), cls: 'danger', value: 'unfriend' }, { label: tx("See profile"), cls: 'outline', value: 'profile' }, { label: tx("Message"), value: 'dm' }]);
   if (r === 'dm') ACT.dm({ uid });
+  else if (r === 'profile') location.hash = '#/friends/u/' + uid;
   else if (r === 'unfriend') {
     if (!(await confirmBox(tx("Unfriend"), `<p>${tx("Remove <b>{0}</b> from your friends list? They won't be notified; your one-on-one chat closes, and you can send a request again later if you like.", esc(f.name))}</p>`, tx("Remove"), 'danger'))) return;
     act(() => api('/api/social/unfriend', { uid }), tx("Removed from friends."));
@@ -495,8 +589,8 @@ Object.assign(ACT, {
     const r = await act(() => api('/api/social/dm', { uid: d.uid }));
     if (r && r.id) { await loadSocial(); location.hash = '#/friends/' + r.id; }
   },
-  accept: (d) => act(() => api('/api/social/accept', { uid: d.uid }), tx("You're friends now!")),
-  reject: (d) => act(() => api('/api/social/reject', { uid: d.uid })),
+  accept: async (d) => { if (await act(() => api('/api/social/accept', { uid: d.uid }), tx("You're friends now!")) && S.pview && S.pview.uid === d.uid) { await loadSocial(); openProfile(d.uid); } },
+  reject: async (d) => { if (await act(() => api('/api/social/reject', { uid: d.uid })) && S.pview && S.pview.uid === d.uid) { S.pview.rel = ''; S.pview.dirty = true; updateFriends(); } },
   cancelReq: (d) => act(() => api('/api/social/cancel', { uid: d.uid }), tx("Request withdrawn.")),
   unblock: (d) => act(() => api('/api/social/unblock', { uid: d.uid }), tx("Unblocked.")),
   blockAsk: async (d) => {
@@ -504,11 +598,28 @@ Object.assign(ACT, {
     act(() => api('/api/social/block', { uid: d.uid }), tx("Blocked."));
   },
   send: () => sendMessage(),
+  profRequest: async (d) => {
+    const r = await act(() => api('/api/social/request', { uid: d.uid }));
+    if (r) { toast(r.message, 'success'); if (S.pview && S.pview.uid === d.uid) { S.pview.rel = r.result === 'accepted' ? 'friend' : 'sent'; S.pview.dirty = true; updateFriends(); } }
+  },
   olderMsgs: () => loadMessages(true),
   hideChat: async () => {
     const id = S.chat && S.chat.id;
     if (!id) return;
     if (await act(() => api(`/api/social/chat/${encodeURIComponent(id)}/hide`, {}))) location.hash = '#/friends';
+  },
+});
+
+// 1.1.0: profil sayfasındaki bio ve vitrin
+Object.assign(ACT, {
+  saveBio: async () => {
+    const el = $('#bioIn');
+    if (!el) return;
+    const r = await act(() => api('/api/social/bio', { bio: el.value }), tx("Bio saved."));
+    if (r) { if (S.soc) S.soc.bio = r.bio; el.value = r.bio; el.blur(); }
+  },
+  unshowcase: async (d) => {
+    if (await act(() => api('/api/social/showcase', { id: d.sid, on: false }), tx("Removed from your profile."))) { await loadSocial(); rerender(); }
   },
 });
 

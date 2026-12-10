@@ -575,3 +575,69 @@ func TestNoGameNoticeForNonGamePrograms(t *testing.T) {
 		t.Fatalf("yalnızca gerçek oyun bildirilmeli: %+v", out)
 	}
 }
+
+func TestProfileBioShowcase(t *testing.T) {
+	_, srv := newFake(t)
+	a := newUser(t, srv, "alice", "Ayşe", "ayse@example.com")
+	b := newUser(t, srv, "bob", "Burak", "burak@example.com")
+	if err := a.s.SetBio(bg, "  Co-op   sever "); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.s.SetBio(bg, "www.x.com"); err == nil {
+		t.Fatal("link accepted")
+	}
+	for i := 0; i < MaxShowcase; i++ {
+		if err := a.s.AddShowcase(bg, ShowItem{Name: fmt.Sprint("Game ", i), Key: fmt.Sprint("game ", i), AppID: 10 + i, Seconds: int64(i * 3600)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.s.AddShowcase(bg, ShowItem{Name: "One more", Key: "one more"}); err != ErrShowcaseFull {
+		t.Fatalf("7th game: %v", err)
+	}
+	if err := a.s.AddShowcase(bg, ShowItem{Name: "Game 0", Key: "game 0", Seconds: 5}); err != nil {
+		t.Fatal("re-adding an existing game should work:", err)
+	}
+	if !a.s.Showcased("Game 3") {
+		t.Fatal("Showcased")
+	}
+	// Süre sadece artar.
+	a.s.ShowcaseTime(bg, "game 2", 100)
+	a.s.ShowcaseTime(bg, "game 2", 99999)
+	p, err := b.s.Profile(bg, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name != "Ayşe" || p.Bio != "Co-op sever" || len(p.Showcase) != MaxShowcase || p.Showcase[0].Name != "Game 0" || p.Showcase[2].Seconds != 99999 || p.Showcase[1].AppID != 11 {
+		t.Fatalf("profile: %+v", p)
+	}
+	if err := a.s.RemoveShowcase(bg, ShowID("game 1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.s.RemoveShowcase(bg, "../x"); err == nil {
+		t.Fatal("bad id accepted")
+	}
+	if p, _ := b.s.Profile(bg, "alice"); len(p.Showcase) != MaxShowcase-1 {
+		t.Fatal("remove", len(p.Showcase))
+	}
+	if err := a.s.SetBio(bg, ""); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := b.s.Profile(bg, "alice"); p.Bio != "" {
+		t.Fatal("bio not cleared")
+	}
+	// Eski sürüm pub/'u baştan yazsa da profil kalır (ayrı düğüm).
+	if mine, err := a.s.Profile(bg, "alice"); err != nil || len(mine.Showcase) != MaxShowcase-1 {
+		t.Fatal("own profile", err)
+	}
+}
+
+func TestPollModeInterval(t *testing.T) {
+	s := &Service{}
+	if s.pollEvery() != PollEvery {
+		t.Fatal("poll interval")
+	}
+	s.Viewing = func() string { return "dm-a-b" }
+	if s.pollEvery() != PollEveryChat {
+		t.Fatal("chat poll interval")
+	}
+}

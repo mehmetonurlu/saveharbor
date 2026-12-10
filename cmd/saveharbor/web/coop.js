@@ -68,6 +68,7 @@ function sessionCardHTML(s) {
     return `<div class="coop-card invite"><div class="coop-k">${IC.lan}${tx("PLAY TOGETHER INVITE")}</div>
       <div class="coop-t">${tx("<b>{0}</b> invites you to play <b>{1}</b> together.", esc(s.hostName), esc(s.gameName || tx("a game")))}</div>
       <div class="coop-s dim">${tx("If you accept, you'll both join a virtual LAN; go to LAN in the game and you'll see each other. Time left: {0} s", left)}</div>
+      <div class="coop-s dim coop-warn">${tx("Only play with people you trust. Never run a game file or program someone sent you.")}</div>
       <div class="coop-acts"><button class="btn outline small" data-act="coopReject" data-sid="${s.sid}">${tx("Decline")}</button><button class="btn small" data-act="coopAccept" data-sid="${s.sid}">${tx("Accept")}</button></div></div>`;
   }
   const peers = (s.peers || []).map((p) => `<div class="coop-peer">

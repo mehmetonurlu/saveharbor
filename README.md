@@ -54,7 +54,7 @@ Downloads from Drive are never automatic. If another PC has a newer save, SaveHa
 <td>
 
 ### Friends, chat and Play Together
-Add friends by code or email, see who is playing what, and chat one-on-one or in groups.
+Add friends by code or email, see who is playing what, and chat one-on-one or in groups. Everyone has a profile with a one-line bio and up to six showcased games with their play time.
 
 **Play Together** *(beta)* connects you and a friend over an encrypted virtual LAN, like Hamachi, so LAN games see each other.
 

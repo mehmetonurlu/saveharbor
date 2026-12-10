@@ -30,7 +30,7 @@ import (
 	"saveharbor/internal/winx"
 )
 
-const AppVersion = "1.0.1"
+const AppVersion = "1.1.0"
 
 // Settings kullanıcı ayarları.
 type Settings struct {

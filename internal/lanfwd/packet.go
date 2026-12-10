@@ -51,7 +51,14 @@ const protoTCP = 6
 // duvarında açık olabilir: tünelden gelen paket hiç Windows'a verilmez.
 var (
 	// RPC, NetBIOS oturumu, SMB (dosya paylaşımı), uzak masaüstü, WSD, WinRM.
-	blockedTCP = map[uint16]bool{135: true, 139: true, 445: true, 3389: true, 5357: true, 5358: true, 5985: true, 5986: true}
+	// 1.1.0: oyunların kullanmadığı başka hizmetler de: FTP, SSH, Telnet, yazıcı (LPD, IPP, 9100),
+	// UPnP aygıt sunucusu, Hyper-V konsolu, CDP, Windows Update dağıtımı (Teslim İyileştirme),
+	// Media Player paylaşımı, VNC ve yaygın veritabanları (MSSQL, MySQL, PostgreSQL, Redis, MongoDB).
+	// Hepsi Windows'un dinamik port aralığının (49152+) altında: bir oyunun bağlantısına verilen
+	// cevaplarla çakışmaz.
+	blockedTCP = map[uint16]bool{135: true, 139: true, 445: true, 3389: true, 5357: true, 5358: true, 5985: true, 5986: true,
+		21: true, 22: true, 23: true, 515: true, 631: true, 9100: true, 2869: true, 2179: true, 5040: true, 7680: true, 10243: true,
+		5800: true, 5900: true, 1433: true, 3306: true, 5432: true, 6379: true, 27017: true}
 	// NetBIOS ad/datagram, uzak masaüstü (UDP), SSDP, WS-Discovery, mDNS, LLMNR.
 	blockedUDP = map[uint16]bool{137: true, 138: true, 3389: true, 1900: true, 3702: true, 5353: true, 5355: true}
 )

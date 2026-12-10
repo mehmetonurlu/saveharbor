@@ -247,6 +247,16 @@ SOCIAL = dict(state="online", ready=True, uid=ME, name="Mehmet Onurlu", photo=""
               configured=True, embedded=True, signedIn="out" not in sys.argv, notifyGame=True, notifyMsg=True, notifySound=True, inGame="show")
 if "nofriends" in sys.argv:
     SOCIAL.update(friends=[], chats=[], incoming=[], outgoing=[], unread=0, requests=0)
+# 1.1.0: herkese açık profil (bio + vitrin); "mute" spam cezası geri sayımını gösterir
+SHOWCASE = [dict(id="a1b2c3d4e5f60718", name="Baldur's Gate 3", key="baldur s gate 3", appId=0, seconds=95 * 3600, order=1),
+            dict(id="b1b2c3d4e5f60718", name="Minecraft", key="minecraft", appId=0, seconds=64 * 3600, order=2)]
+SOCIAL.update(bio="Co-op sever, çoğunlukla gece oynar.", showcase=SHOWCASE, showcaseGames=["g07", "g11"])
+if "mute" in sys.argv:
+    SOCIAL["mutedUntil"] = ms(timedelta(seconds=-300))
+PROFILES = {"uAhmet": dict(uid="uAhmet", name="Ahmet Kaya", photo="", bio="Night City'de yaşıyorum. Akşam 9'dan sonra buradayım.",
+                           showcase=[dict(id="c1b2c3d4e5f60718", name="Cyberpunk 2077", key="cyberpunk 2077", appId=0, seconds=420 * 3600, order=1),
+                                     dict(id="d1b2c3d4e5f60718", name="Terraria", key="terraria", appId=0, seconds=88 * 3600 + 1800, order=2),
+                                     dict(id="e1b2c3d4e5f60718", name="Left 4 Dead 2", key="left 4 dead 2", appId=0, seconds=12 * 3600, order=3)])}
 MSGS = {
     DM: [dict(id="m%02d" % i, **m) for i, m in enumerate([
         dict(**{"from": "uAhmet"}, fromName="Ahmet Kaya", photo="", text="selam! akşam boş musun?", at=ms(timedelta(days=1, minutes=30))),
@@ -315,6 +325,13 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, dict(rev=STATE["rev"], running={"g07": 4380} if "run" in sys.argv else {}, runExe={"g07": "UnityHelperTool.exe"} if "run" in sys.argv else {}, busy={}, events=[], lastEvent=0, scanning=False, social=1, coop=1, update=UPD))
         if p == "/api/social":
             return self.send(200, SOCIAL)
+        if p.startswith("/api/social/profile/"):
+            uid = p.split("/")[4]
+            if uid == ME:
+                return self.send(200, dict(profile=dict(uid=ME, name="Mehmet Onurlu", photo="", bio=SOCIAL["bio"], showcase=SHOWCASE), relation="me"))
+            pr = PROFILES.get(uid) or dict(uid=uid, name=next((f["name"] for f in FRIENDS if f["uid"] == uid), "Emre Şahin"), photo="", bio="", showcase=[])
+            rel = "friend" if any(f["uid"] == uid for f in FRIENDS) else ("incoming" if uid == "uEmre" else "")
+            return self.send(200, dict(profile=pr, relation=rel))
         if p == "/api/coop":
             return self.send(200, COOP)
         if p.startswith("/api/games/") and p.endswith("/lan"):
@@ -383,6 +400,26 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, dict(person=dict(uid="uDeniz", name="Deniz Arslan", photo=""), relation=""))
         if self.path == "/api/social/dm":
             return self.send(200, dict(id=DM))
+        if self.path == "/api/social/bio":
+            n = int(self.headers.get("Content-Length") or 0)
+            SOCIAL["bio"] = " ".join(json.loads(self.rfile.read(n) or b"{}").get("bio", "").split())
+            return self.send(200, dict(ok=True, bio=SOCIAL["bio"]))
+        if self.path == "/api/social/showcase":
+            n = int(self.headers.get("Content-Length") or 0)
+            b = json.loads(self.rfile.read(n) or b"{}")
+            gid = b.get("game", "")
+            if b.get("on") and gid not in SOCIAL["showcaseGames"]:
+                g = next(x for x in GAMES if x["id"] == gid)
+                SOCIAL["showcaseGames"].append(gid)
+                SHOWCASE.append(dict(id="f%015d" % len(SHOWCASE), name=g["name"], key=g["name"].lower(), appId=0, seconds=g["playSeconds"], order=len(SHOWCASE) + 1))
+                return self.send(200, dict(ok=True, message="%s profilinde sergilenecek." % g["name"]))
+            if gid in SOCIAL["showcaseGames"]:
+                SOCIAL["showcaseGames"].remove(gid)
+            return self.send(200, dict(ok=True, message="Profilinden kaldırıldı."))
+        if self.path.startswith("/api/social/chat/") and self.path.endswith("/send") and "mute" in sys.argv:
+            until = ms(timedelta(seconds=-30))
+            SOCIAL["mutedUntil"] = until
+            return self.send(429, dict(error="Çok hızlı mesaj gönderiyorsun.", mutedUntil=until))
         if self.path.endswith("/pin"):  # 0.9.6
             n = int(self.headers.get("Content-Length") or 0)
             b = json.loads(self.rfile.read(n) or b"{}")

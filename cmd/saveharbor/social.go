@@ -331,15 +331,19 @@ func (a *App) openRoute(route string) {
 
 type socialState struct {
 	social.View
-	Configured  bool   `json:"configured"`
-	Embedded    bool   `json:"embedded"`
-	SignedIn    bool   `json:"signedIn"`
-	NotifyGame  bool   `json:"notifyGame"`
-	NotifyMsg   bool   `json:"notifyMsg"`
-	Sound       bool   `json:"notifySound"`
-	InGame      string `json:"inGame"`
-	APIKey      string `json:"apiKey,omitempty"`
-	DatabaseURL string `json:"databaseUrl,omitempty"`
+	MutedUntil    int64             `json:"mutedUntil,omitempty"` // 1.1.0: spam cezası bitişi (ms)
+	Bio           string            `json:"bio"`                  // 1.1.0: kendi profilimiz
+	Showcase      []social.ShowItem `json:"showcase"`
+	ShowcaseGames []string          `json:"showcaseGames"` // vitrindeki oyunların kütüphane kimlikleri
+	Configured    bool              `json:"configured"`
+	Embedded      bool              `json:"embedded"`
+	SignedIn      bool              `json:"signedIn"`
+	NotifyGame    bool              `json:"notifyGame"`
+	NotifyMsg     bool              `json:"notifyMsg"`
+	Sound         bool              `json:"notifySound"`
+	InGame        string            `json:"inGame"`
+	APIKey        string            `json:"apiKey,omitempty"`
+	DatabaseURL   string            `json:"databaseUrl,omitempty"`
 }
 
 func (a *App) hSocial(w http.ResponseWriter, r *http.Request) {
@@ -349,7 +353,54 @@ func (a *App) hSocial(w http.ResponseWriter, r *http.Request) {
 	if !st.Embedded {
 		st.APIKey, st.DatabaseURL = d.APIKey, d.DatabaseURL
 	}
+	if t := a.soc.MutedUntil(); !t.IsZero() {
+		st.MutedUntil = t.UnixMilli()
+	}
+	st.Bio, st.Showcase = a.soc.Mine()
+	st.ShowcaseGames = a.showcaseGames(st.Showcase)
 	writeJSON(w, st)
+}
+
+// showcaseGames vitrindeki oyunların bu bilgisayardaki kütüphane kimlikleri.
+func (a *App) showcaseGames(sc []social.ShowItem) []string {
+	out := []string{}
+	if len(sc) == 0 {
+		return out
+	}
+	ids := map[string]bool{}
+	for _, x := range sc {
+		ids[x.ID] = true
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for id, g := range a.data.Games {
+		if ids[social.ShowID(core.GameKey(g.Name))] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// showcaseTime oyun kapanınca vitrindeki süresini tazeler (Steam oyunlarında Steam'in süresi
+// içeri alındıktan sonra). Vitrinde olmayan oyun için istek atılmaz.
+func (a *App) showcaseTime(id string, delay time.Duration) {
+	if a.soc == nil {
+		return
+	}
+	go func() {
+		time.Sleep(delay)
+		g, ok := a.game(id)
+		if !ok {
+			return
+		}
+		key := core.GameKey(g.Name)
+		if !a.soc.Showcased(key) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		a.soc.ShowcaseTime(ctx, key, g.PlaySeconds)
+	}()
 }
 
 func socCtx(r *http.Request) (context.Context, context.CancelFunc) {
@@ -358,6 +409,13 @@ func socCtx(r *http.Request) (context.Context, context.CancelFunc) {
 
 // socErr sunucu hatalarını kullanıcıya anlaşılır gösterir.
 func socErr(w http.ResponseWriter, err error) {
+	var me *social.MutedError
+	if errors.As(err, &me) { // 1.1.0: arayüz geri sayım gösterebilsin
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(429)
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": me.Error(), "mutedUntil": me.Until.UnixMilli()})
+		return
+	}
 	msg := err.Error()
 	if social.IsPermission(err) {
 		msg = i18n.T("This action isn't allowed.")
@@ -579,6 +637,98 @@ func (a *App) socialRoutes(api func(string, http.HandlerFunc)) {
 	api("POST /api/social/group/{cid}/delete", a.cidOp(func(ctx context.Context, cid string, r *http.Request) (any, error) {
 		return nil, s.GroupDelete(ctx, cid)
 	}))
+	// 1.1.0: herkese açık profil (bio + vitrin)
+	api("GET /api/social/profile/{uid}", func(w http.ResponseWriter, r *http.Request) {
+		uid := r.PathValue("uid")
+		if !reUID.MatchString(uid) {
+			writeErr(w, errBadPerson)
+			return
+		}
+		ctx, cancel := socCtx(r)
+		defer cancel()
+		p, err := s.Profile(ctx, uid)
+		if err != nil {
+			socErr(w, err)
+			return
+		}
+		rel := ""
+		if uid == s.UID() {
+			rel = "me"
+		} else if s.IsBlocked(uid) {
+			rel = "blocked"
+		} else {
+			v := s.View()
+			for _, f := range v.Friends {
+				if f.UID == uid {
+					rel = "friend"
+				}
+			}
+			for _, x := range v.Outgoing {
+				if x.UID == uid {
+					rel = "sent"
+				}
+			}
+			for _, x := range v.Incoming {
+				if x.UID == uid {
+					rel = "incoming"
+				}
+			}
+		}
+		writeJSON(w, map[string]any{"profile": p, "relation": rel})
+	})
+	api("POST /api/social/bio", func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Bio string `json:"bio"`
+		}
+		readBody(r, &b)
+		ctx, cancel := socCtx(r)
+		defer cancel()
+		if err := s.SetBio(ctx, b.Bio); err != nil {
+			socErr(w, err)
+			return
+		}
+		bio, _ := s.Mine()
+		writeJSON(w, map[string]any{"ok": true, "bio": bio})
+	})
+	api("POST /api/social/showcase", func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Game string `json:"game"` // kütüphane kimliği
+			ID   string `json:"id"`   // ya da vitrin kimliği (kaldırmak için)
+			On   bool   `json:"on"`
+		}
+		readBody(r, &b)
+		ctx, cancel := socCtx(r)
+		defer cancel()
+		var err error
+		msg := ""
+		if b.Game != "" {
+			g, ok := a.game(b.Game)
+			if !ok {
+				writeErr(w, i18n.E("game not found"))
+				return
+			}
+			key := core.GameKey(g.Name)
+			if b.On {
+				if g.Hidden {
+					writeErr(w, i18n.E("hidden games can't be showcased; unhide it first"))
+					return
+				}
+				err = s.AddShowcase(ctx, social.ShowItem{Name: g.Name, Key: key, AppID: g.SteamAppID, Seconds: g.PlaySeconds})
+				msg = i18n.Tf("%s will be showcased on your profile.", g.Name)
+			} else {
+				err = s.RemoveShowcase(ctx, social.ShowID(key))
+				msg = i18n.Tf("%s was removed from your profile.", g.Name)
+			}
+		} else {
+			err = s.RemoveShowcase(ctx, b.ID)
+			msg = i18n.T("Removed from your profile.")
+		}
+		if err != nil {
+			socErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "message": msg})
+	})
 	api("POST /api/social/settings", a.hSocialSettings)
 	api("POST /api/social/test-notify", a.hTestNotify)
 }

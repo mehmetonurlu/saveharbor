@@ -198,6 +198,18 @@ func TestBlockedWindowsServices(t *testing.T) {
 	if Blocked(buildTCP(peerA, self, 50000, 25565)) || Blocked(BuildUDP(peerA, self, 50000, 7777, []byte("x"))) {
 		t.Fatal("oyun portu engellendi")
 	}
+	// 1.1.0: oyunların kullanmadığı hizmetler de kapalı, bilinen LAN oyunlarının portları açık
+	// (Minecraft, Terraria, Source/L4D2, Stardew, Divinity/BG3, Payday, Bedrock).
+	for _, p := range []uint16{22, 3306, 5900, 7680, 9100} {
+		if !Blocked(buildTCP(peerA, self, 50000, p)) {
+			t.Fatalf("TCP %d should be blocked", p)
+		}
+	}
+	for _, p := range []uint16{25565, 7777, 27015, 27016, 24642, 23253, 9899, 19132, 49200, 50000, 60000} {
+		if Blocked(buildTCP(peerA, self, 50000, p)) || Blocked(BuildUDP(peerA, self, 50000, p, []byte("x"))) {
+			t.Fatalf("game port %d blocked", p)
+		}
+	}
 	if Blocked(buildTCP(peerA, self, 445, 50000)) {
 		t.Fatal("bizim başlattığımız bağlantının cevabı engellendi")
 	}

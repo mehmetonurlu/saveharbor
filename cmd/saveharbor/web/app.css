@@ -874,3 +874,73 @@ body.ovl-on #modal { z-index: 92; }
 .th-pick small { font-size: 11px; color: var(--dim); }
 .th-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 @media (max-width: 1300px) { .th-sws, .th-picks { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- 1.1.0: library card — the name moves up so the Play button never covers it ---------- */
+.ph > .tag, .ph > .nm { transition: transform .2s ease; }
+.card:hover .ph > .tag, .card:hover .ph > .nm { transform: translateY(-48px); }
+.card.missing:hover .ph > .tag, .card.missing:hover .ph > .nm { transform: none; }
+
+/* ---------- 1.1.0: showcase button on library cards ----------
+   Appears where the badges are, while the pointer is on the card (the badges step aside), so it never
+   covers the name, the Play button or the favorite star. A showcased game keeps a small badge. */
+.show-hover { position: absolute; top: 8px; left: 8px; z-index: 3; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; max-width: calc(100% - 46px);
+  font: inherit; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-stretch: 75%; color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden;
+  background: rgba(var(--bgRGB),.88); border: 1px solid var(--line2); opacity: 0; pointer-events: none; transition: opacity .15s, background .15s, color .15s; }
+.show-hover svg { width: 13px; height: 13px; fill: currentColor; flex: none; }
+.show-hover:hover { background: var(--red); color: var(--onAcc); border-color: var(--red); }
+.show-hover.on { color: var(--yellow); border-color: rgba(243,227,60,.35); }
+.show-hover.on:hover { color: var(--onAcc); }
+.card .badges { transition: opacity .15s; }
+.card:hover .show-hover { opacity: 1; pointer-events: auto; }
+.card.canshow:hover .badges { opacity: 0; }
+.badge.shown { color: var(--yellow); border-color: rgba(243,227,60,.35); }
+
+/* ---------- 1.1.0: public profile (bio + showcase) ---------- */
+.pf-public { margin: 26px 0 0; }
+.pf-pub-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-pub-h h3 { margin-bottom: 8px; }
+.pf-bio .field { flex: 1; }
+.pf-count { color: var(--dim); font-size: 12px; min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+.pf-sc-h { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 12px; }
+.pf-sc-empty { margin: 0; }
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.sc-card { position: relative; background: var(--bg2); border: 1px solid var(--line); overflow: hidden; }
+.sc-art { position: relative; aspect-ratio: 460 / 215; background: linear-gradient(150deg, var(--accDeep), var(--bgMid)); display: grid; place-items: center; overflow: hidden; }
+.sc-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sc-ph { padding: 0 14px; text-align: center; font-size: 17px; font-weight: 600; color: var(--text); opacity: .85; }
+.sc-meta { padding: 10px 12px 11px; }
+.sc-meta .t { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-meta .s { font-size: 12.5px; color: var(--cyan); margin-top: 3px; }
+.sc-x { position: absolute; top: 6px; right: 6px; z-index: 2; background: rgba(var(--bgRGB),.8); opacity: 0; transition: opacity .15s; }
+.sc-card:hover .sc-x { opacity: 1; }
+
+/* profile view (Friends → someone's profile) */
+.prof { padding: 34px 38px 40px; max-width: 980px; }
+.prof-head { display: flex; align-items: flex-start; gap: 22px; padding-bottom: 24px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+.prof-head .fav-av.big { width: 96px; height: 96px; }
+.prof-head .fav-av.big .ini { font-size: 32px; }
+.prof-head .avw .dot { width: 18px; height: 18px; right: 2px; bottom: 2px; }
+.prof-head .kicker { font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--red2); font-stretch: 75%; }
+.prof-head h2 { margin: 4px 0 4px; font-size: 28px; }
+.prof-head .s { font-size: 13px; color: var(--muted); }
+.prof-bio { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--text); max-width: 620px; }
+.prof-acts { display: flex; gap: 8px; align-items: center; flex: none; }
+.prof-sec { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.prof-sec h3 { margin: 0; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; font-stretch: 75%; }
+a.plink { color: inherit; text-decoration: none; }
+a.plink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.chat-h a.avw { text-decoration: none; }
+
+/* friends list: the whole row opens the chat */
+.fr-row.fr-click { cursor: pointer; }
+
+/* chat: character counter and spam wait */
+.chat-in { position: relative; }
+.chat-count { position: absolute; right: 92px; bottom: 26px; font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; pointer-events: none; }
+.chat-count.full { color: var(--err); }
+.chat-in.muted textarea { opacity: .55; }
+.chat-in.muted .btn { opacity: .5; pointer-events: none; }
+.chat-mute { margin: 0 24px 10px; padding: 10px 14px; border: 1px solid rgba(243,227,60,.3); background: rgba(243,227,60,.07); color: var(--text); font-size: 13.5px; line-height: 1.45; }
+.chat-mute b { color: var(--yellow); margin-right: 4px; }
+.chat-mute span { font-variant-numeric: tabular-nums; font-weight: 600; }
+.chat-mute small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }

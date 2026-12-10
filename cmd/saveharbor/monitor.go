@@ -222,6 +222,9 @@ func (a *App) monitorLoop() {
 			a.emit("info", id, i18n.Tf("%s closed · this session %s", g.Name, fmtDur(stoppedDur[i])))
 			if g.PlaySource == "steam" {
 				go func() { time.Sleep(20 * time.Second); a.importSteamPlaytime() }()
+				a.showcaseTime(id, 40*time.Second) // 1.1.0: vitrindeyse profildeki süre
+			} else {
+				a.showcaseTime(id, 2*time.Second)
 			}
 			if a.settings().AutoBackup && g.AutoBackup {
 				go func(id string) {

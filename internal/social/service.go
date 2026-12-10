@@ -198,9 +198,13 @@ type Service struct {
 	base    *Tree // bildirimi üretilmemiş değişikliklerden önceki hal
 	settle  *time.Timer
 
-	sendMu    sync.Mutex
-	sendTimes []time.Time          // son mesajların zamanı (hız sınırı)
-	lastSend  map[string]time.Time // sohbet -> son gönderim
+	sendMu   sync.Mutex
+	spam     spamState            // 1.1.0: kademeli spam cezası (spam.go)
+	lastSend map[string]time.Time // sohbet -> son gönderim
+
+	myBio  string     // 1.1.0: kendi herkese açık profilimiz (profile.go)
+	mySC   []ShowItem // vitrin
+	mineAt time.Time
 }
 
 // NewService servis oluşturur.
@@ -307,6 +311,10 @@ func (s *Service) Run(ctx context.Context) {
 			s.mu.Unlock()
 			err = s.ensureProfile(ctx)
 		}
+		if err == nil {
+			_ = s.loadMine(ctx) // 1.1.0: bio ve vitrin (kurallar yoksa boş)
+			s.loadMute(ctx)     // 1.1.0: süren uzun spam cezası
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return
@@ -324,6 +332,9 @@ func (s *Service) Run(ctx context.Context) {
 		got := false
 		if fails >= 3 {
 			// Akış açılamıyor (ör. ücretsiz plandaki aynı anda bağlantı sınırı): bir süre aralıklı sorgula.
+			// 1.1.0: her sorgu kullanıcının bütün dalını indirdiği için aralık 15 sn'den 60 sn'ye çıktı
+			// (sınır dolunca herkes bu moda düşer ve aylık indirme kotasını birlikte eritirdi). Sohbet
+			// açıkken (pencere önde) 20 sn: yazışma yavaşlamasın.
 			s.setState("poll", "")
 			end := s.Now().Add(5 * time.Minute)
 			for sub.Err() == nil && s.Now().Before(end) {
@@ -331,7 +342,7 @@ func (s *Service) Run(ctx context.Context) {
 				if err := s.C.Get(sub, "u/"+uid, nil, &root); err == nil {
 					s.apply([]Event{{Type: "put", Path: "/"}}, root)
 				}
-				if !s.Sleep(sub, 15*time.Second) {
+				if !s.Sleep(sub, s.pollEvery()) {
 					break
 				}
 			}
@@ -1210,8 +1221,22 @@ func trunc(s string, n int) string {
 	return string(r[:n-1]) + "…"
 }
 
-// MaxMessage bir mesajın en fazla uzunluğu.
-const MaxMessage = 2000
+// MaxMessage bir mesajın en fazla uzunluğu (1.1.0: 2000'den 500'e; sunucu kuralı eski sürümler
+// için 2000'de kalıyor).
+const MaxMessage = 500
+
+// PollEvery / PollEveryChat akış açılamadığında sorgu aralığı (1.1.0).
+var (
+	PollEvery     = 60 * time.Second
+	PollEveryChat = 20 * time.Second
+)
+
+func (s *Service) pollEvery() time.Duration {
+	if s.viewing() != "" {
+		return PollEveryChat
+	}
+	return PollEvery
+}
 
 // Send mesaj gönderir.
 func (s *Service) Send(ctx context.Context, cid, text string) error {
@@ -1220,42 +1245,21 @@ func (s *Service) Send(ctx context.Context, cid, text string) error {
 		return i18n.E("empty message")
 	}
 	if utf8.RuneCountInString(text) > MaxMessage {
-		return i18n.E("message too long (2000 characters max)")
+		return i18n.E("message too long (500 characters max)")
 	}
-	if !s.allowSend(time.Now()) {
-		return ErrTooFast
+	if err := s.allowSend(time.Now(), text); err != nil {
+		return err
 	}
 	return s.post(ctx, cid, text, false)
 }
 
 // Mesaj gönderme hızı (0.9.1). Sunucu kuralı da aynı sohbete yarım saniyeden sık yazmayı reddeder
-// (firebase/database.rules.json); bu sınır kullanıcıya anlaşılır bir hata göstermek ve gereksiz
-// istekleri baştan kesmek için.
+// (firebase/database.rules.json). 1.1.0: sınırı aşmak kademeli ceza getirir (spam.go).
 const (
 	sendBurst  = 8                // art arda en fazla bu kadar mesaj…
 	sendWindow = 10 * time.Second // …bu süre içinde
 	sendGap    = 600 * time.Millisecond
 )
-
-// ErrTooFast çok hızlı mesaj gönderiliyor.
-var ErrTooFast = i18n.E("you're sending messages too fast; wait a few seconds")
-
-func (s *Service) allowSend(now time.Time) bool {
-	s.sendMu.Lock()
-	defer s.sendMu.Unlock()
-	keep := s.sendTimes[:0]
-	for _, t := range s.sendTimes {
-		if now.Sub(t) < sendWindow {
-			keep = append(keep, t)
-		}
-	}
-	s.sendTimes = keep
-	if len(keep) >= sendBurst {
-		return false
-	}
-	s.sendTimes = append(s.sendTimes, now)
-	return true
-}
 
 // waitGap aynı sohbete son mesajdan bu yana sendGap geçmediyse bekler (sunucu kuralına takılmasın).
 func (s *Service) waitGap(ctx context.Context, cid string) {

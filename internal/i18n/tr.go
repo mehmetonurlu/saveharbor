@@ -460,4 +460,17 @@ var tr = map[string]string{
 	"the backup has no files for this world":                                                                                   "yedekte bu dünyaya ait dosya yok",
 	"this world isn't on this PC anymore":                                                                                      "bu dünya artık bu bilgisayarda yok",
 	"%s: this PC already has a different world in the folder \"%s\", so the backup was added next to it as \"%s\" (%d files).": "%s: bu bilgisayarda \"%s\" klasöründe başka bir dünya var, bu yüzden yedek onun yanına \"%s\" olarak eklendi (%d dosya).",
+	// 1.1.0
+	"You're sending messages too fast. You can write again in %s.": "Çok hızlı mesaj gönderiyorsun. %s sonra tekrar yazabilirsin.",
+	"%d s":                                  "%d sn",
+	"%d h":                                  "%d sa",
+	"message too long (500 characters max)": "mesaj çok uzun (en fazla 500 karakter)",
+	"links aren't allowed in the bio":       "bio'ya bağlantı eklenemez",
+	"the bio can be at most 100 characters": "bio en fazla 100 karakter olabilir",
+	"you can showcase up to 6 games; remove one from your profile first": "en fazla 6 oyun sergileyebilirsin; önce profilinden birini kaldır",
+	"invalid game": "geçersiz oyun",
+	"hidden games can't be showcased; unhide it first": "gizli oyunlar sergilenemez; önce gizlemeyi kaldır",
+	"%s will be showcased on your profile.":            "%s profilinde sergilenecek.",
+	"%s was removed from your profile.":                "%s profilinden kaldırıldı.",
+	"Removed from your profile.":                       "Profilinden kaldırıldı.",
 }

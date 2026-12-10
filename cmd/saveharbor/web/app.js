@@ -41,6 +41,7 @@ const I = {
   search: '<svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>',
   pin: '<svg viewBox="0 0 24 24"><path d="M14.5 2.5 21.5 9.5l-1.6 1.6-1.4-.6-3.6 3.6.4 4.1-1.6 1.6-3.9-3.9L5 20.7 3.3 19l4.8-4.8-3.9-3.9 1.6-1.6 4.1.4 3.6-3.6-.6-1.4z"/></svg>',
   exp: '<svg viewBox="0 0 24 24"><path d="M11 3h2v9.2l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3zM4 18h16v3H4z"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.1 8.4 18.7 7z"/></svg>',
 };
 
 // ---------------------------------------------------------------- yardımcılar
@@ -54,7 +55,7 @@ async function api(path, body) {
   const r = await fetch(path, opt);
   let j = {};
   try { j = await r.json(); } catch (_) { /* boş */ }
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) { const e = new Error(j.error || r.statusText); e.data = j; throw e; }
   return j;
 }
 const MON = LANG === 'tr' ? ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -209,7 +210,7 @@ function route() {
   } else {
     S.detailId = null;
     if (parts[0] !== 'friends') { S.chat = null; $('#view').dataset.fr = ''; }
-    if (parts[0] === 'friends') renderFriends(parts[1]);
+    if (parts[0] === 'friends') renderFriends(parts[1], parts[2]);
     else if (parts[0] === 'settings') { renderSettings(); if (parts[1] === 'update') focusUpdPanel(); }
     else if (parts[0] === 'profile') renderProfile();
     else renderLibrary();
@@ -264,17 +265,28 @@ function badgesHTML(g) {
   if (S.busy[g.id]) b.push(`<span class="badge pending">${esc(S.busy[g.id])}</span>`);
   else if (g.pendingUpload && S.google.signedIn) b.push(`<span class="badge pending">${I.up} ${tx("To upload")}</span>`);
   else if (g.cloudCount > 0 || valid(g.lastUploadAt)) b.push(`<span class="badge cloud">${I.cloud} ${tx("In the cloud")}</span>`);
+  if (isShowcased(g.id)) b.push(`<span class="badge shown" title="${tx("Showcased on your profile")}">${I.check} ${tx("On your profile")}</span>`);
   if (g.conflict) b.push(`<span class="badge gone" title="${tx("Two different saves")}">⚠ ${tx("Save conflict")}</span>`);
   if (g.missing) b.push(`<span class="badge gone">${tx("Uninstalled")}</span>`);
   return `<div class="badges">${b.join('')}</div>`;
 }
 
+// 1.1.0: vitrin (profilde sergilenen oyunlar)
+const canShowcase = () => !!(S.soc && S.soc.signedIn && S.soc.configured && S.soc.uid);
+const isShowcased = (id) => !!(S.soc && (S.soc.showcaseGames || []).includes(id));
+function showBtnHTML(g) {
+  if (!canShowcase() || g.hidden) return '';
+  const on = isShowcased(g.id);
+  return `<button class="show-hover ${on ? 'on' : ''}" data-act="showcase" data-id="${g.id}" title="${on ? tx("Click to remove it from your profile") : tx("Show this game and its play time on your profile")}">${on ? I.check + tx("On your profile") : I.star + tx("Showcase")}</button>`;
+}
+
 function cardHTML(g) {
   const cover = phHTML(g) + (has(g, 'cover') ? `<img class="cv" src="${img(g, 'cover')}" loading="lazy" alt="" onerror="this.remove()">` : '');
   const sub = isRunning(g.id) ? `<span style="color:var(--red2)">● <span data-clock="${g.id}">${fmtClock(runSec(g.id))}</span></span>` : esc(fmtPlay(g.playSeconds));
-  return `<div class="card ${g.missing ? 'missing' : ''}" data-act="open" data-id="${g.id}" data-ctx-game="${g.id}">
+  const sb = showBtnHTML(g);
+  return `<div class="card ${g.missing ? 'missing' : ''} ${sb ? 'canshow' : ''}" data-act="open" data-id="${g.id}" data-ctx-game="${g.id}">
     <div class="frame"><div class="cover">${cover}${badgesHTML(g)}
-      ${g.favorite ? `<span class="fav">${I.star}</span>` : ''}
+      ${g.favorite ? `<span class="fav">${I.star}</span>` : ''}${sb}
       ${!g.missing && !isRunning(g.id) ? `<button class="play-hover" data-act="play" data-id="${g.id}">${I.play}${tx("Play")}</button>` : ''}
     </div></div>
     <div class="meta"><div class="t" title="${esc(g.name)}">${esc(g.name)}</div><div class="s">${sub}</div></div></div>`;
@@ -679,6 +691,7 @@ function openGameCtx(id, x, y) {
   if (!g.missing && !isRunning(g.id)) items.push(`<button data-act="ctxPlay" data-id="${g.id}"><b>${I.play}${tx("Play")}</b></button>`);
   items.push(`<button data-act="ctxOpen" data-id="${g.id}"><b>${I.search}${tx("Open game page")}</b></button>`);
   items.push(`<button data-act="ctxFav" data-id="${g.id}"><b>${I.star}${g.favorite ? tx("Remove from favorites") : tx("Add to favorites")}</b></button>`);
+  if (canShowcase() && !g.hidden) items.push(`<button data-act="ctxShowcase" data-id="${g.id}"><b>${I.check}${isShowcased(g.id) ? tx("Remove from your profile") : tx("Showcase on your profile")}</b><span>${tx("Everyone who opens your profile sees it with its play time.")}</span></button>`);
   items.push(`<button data-act="ctxHide" data-id="${g.id}"><b>${I.x}${g.hidden ? tx("Unhide") : tx("Hide")}</b><span>${tx("Stays in the library under the Hidden filter; friends don't see you playing it.")}</span></button>`);
   items.push(`<button data-act="remove" data-id="${g.id}" ${isRunning(g.id) ? 'disabled' : ''}><b style="color:var(--err)">${I.trash}${tx("Remove from library")}</b><span>${tx("The game and its saves stay on your disk; scans won't add it back.")}</span></button>`);
   const m = document.createElement('div');
@@ -1052,6 +1065,7 @@ function renderProfile() {
       <div class="stat"><div class="k">${tx("Backed up on Drive")}</div><div class="v cyan">${txn(inCloud, "{0} game", "{0} games")}</div></div>
       <div class="stat"><div class="k">${tx("Last upload")}</div><div class="v ${pending ? 'yellow' : ''}">${pending ? tx("{0} waiting", pending) : esc(fmtAgo(lastUp))}</div></div>
     </div>
+    ${publicProfileHTML()}
     <div class="cols" style="margin-top:26px">
       <div><div class="panel"><h3>${tx("Your most played")}</h3>
         ${top.length ? `<div class="list">${top.map((g) => `<div class="row pf-top" data-act="open" data-id="${g.id}">
@@ -1066,6 +1080,36 @@ function renderProfile() {
     </div></div>`;
 }
 
+// 1.1.0: herkese açık profil (bio + vitrin). Giriş yapmış her SaveHarbor kullanıcısı görebilir.
+const steamHeader = (id) => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`;
+function scCardHTML(x, removable) {
+  const art = x.appId > 0 ? `<img src="${steamHeader(x.appId)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+  return `<div class="sc-card"><div class="sc-art"><span class="sc-ph" lang="en">${esc(x.name)}</span>${art}</div>
+    <div class="sc-meta"><div class="t" lang="en" title="${esc(x.name)}">${esc(x.name)}</div><div class="s">${x.seconds > 0 ? esc(fmtPlay(x.seconds)) : tx("Not played yet")}</div></div>
+    ${removable ? `<button class="iconbtn sm sc-x" data-act="unshowcase" data-sid="${esc(x.id)}" title="${tx("Remove from your profile")}">${I.x}</button>` : ''}</div>`;
+}
+function publicProfileHTML() {
+  const so = S.soc;
+  if (!so || !so.signedIn || !so.configured) return '';
+  if (!so.uid) return `<div class="panel pf-public"><h3>${tx("Public profile")}</h3><p class="dim">${tx("Connecting to the friends server…")}</p></div>`;
+  const sc = so.showcase || [];
+  const bio = so.bio || '';
+  return `<div class="panel pf-public">
+    <div class="pf-pub-h"><h3>${tx("Public profile")}</h3><a class="btn ghost small" href="#/friends/u/${esc(so.uid)}">${tx("See how others see it")}</a></div>
+    <p class="note" style="margin-top:0">${tx("Anyone signed in to SaveHarbor who opens your profile sees your name, photo, bio and showcased games with their play time.")}</p>
+    <div class="field-row pf-bio"><label for="bioIn">${tx("Bio")}</label>
+      <input class="field" id="bioIn" maxlength="100" value="${esc(bio)}" placeholder="${tx("One sentence about you, e.g. “Co-op fan, mostly plays at night.”")}" autocomplete="off" spellcheck="false">
+      <span class="pf-count" id="bioCount">${[...bio].length}/100</span>
+      <button class="btn small" data-act="saveBio">${tx("Save")}</button></div>
+    <div class="pf-sc-h"><b>${tx("Showcased games")}</b><span class="dim">${sc.length}/6</span></div>
+    ${sc.length ? `<div class="sc-grid">${sc.map((x) => scCardHTML(x, true)).join('')}</div>`
+      : `<p class="dim pf-sc-empty">${tx("Nothing here yet. In the library, hover over a game and press <b>Showcase</b>.")}</p>`}
+  </div>`;
+}
+document.addEventListener('input', (e) => {
+  if (e.target && e.target.id === 'bioIn') { const c = $('#bioCount'); if (c) c.textContent = `${[...e.target.value].length}/100`; }
+});
+document.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'bioIn' && e.key === 'Enter') { e.preventDefault(); ACT.saveBio(); } });
 // İlk açılışta Google girişini öner (bir kez; "Şimdilik geç" denirse bir daha sorulmaz).
 async function maybeWelcome() {
   const gg = S.google || {};
@@ -1281,6 +1325,16 @@ const ACT = {
   ctxPlay: (d) => { closeCtx(); play(d.id); },
   ctxOpen: (d) => { closeCtx(); location.hash = `#/game/${d.id}`; },
   ctxFav: async (d) => { closeCtx(); const g = byId(d.id); await act(() => api(`/api/games/${d.id}/update`, { favorite: !g.favorite })); },
+  ctxShowcase: (d) => { closeCtx(); ACT.showcase(d); },
+  // 1.1.0: oyunu profilde sergile / kaldır
+  showcase: async (d) => {
+    const on = !isShowcased(d.id);
+    const r = await act(() => api('/api/social/showcase', { game: d.id, on }));
+    if (!r) return;
+    toast(r.message, 'success', on ? '#/profile' : '');
+    await loadSocial();
+    rerender();
+  },
   ctxHide: async (d) => { closeCtx(); ACT.hide(d); },
   removedRestore: async (d) => {
     if (await act(() => api('/api/removed/restore', { dir: d.dir }), tx("It'll be back in the library after the scan."))) { S.removed = null; loadRemoved(); }
