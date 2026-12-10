@@ -1,0 +1,205 @@
+# SaveHarbor — Copyright (C) 2026 Mehmet Onurlu
+# https://github.com/mehmetonurlu/saveharbor
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Release build (1.1.1). Builds SaveHarbor on GitHub-hosted runners only, from this public repository, so the
+# SignPath Foundation can vouch that the signed files come from this source (docs/CODE_SIGNING.md).
+#
+#   - Push a tag "vX.Y.Z" (same as AppVersion in cmd/saveharbor/app.go): tests, build, signing (once SignPath is set
+#     up), and a DRAFT release with SaveHarbor-Setup.exe, SaveHarbor-Kurulum.exe and the update package.
+#     A draft is invisible to installed SaveHarbors; nothing reaches users until the owner publishes it.
+#   - "Run workflow" (manual): the same build as a test, without a release. It works without the private config
+#     secrets too (the build then has no Google/Firebase settings and must not be shared).
+#
+# The update package's Ed25519 signature (.zip.sig) is NOT made here: that key never leaves the owner's PC.
+#
+# Settings → Secrets and variables → Actions:
+#   secrets  GOOGLE_CLIENT_JSON      contents of cmd/saveharbor/google_client.json   (required for tag builds)
+#            FIREBASE_CONFIG_JSON    contents of cmd/saveharbor/firebase_config.json (required for tag builds)
+#            SIGNPATH_API_TOKEN      SignPath API token (signing is skipped while it's missing)
+#   vars     SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG (default "saveharbor"),
+#            SIGNPATH_POLICY_SLUG (default "release-signing")
+
+name: Release build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # draft release (tag builds only)
+  actions: read   # SignPath reads the build's details and artifacts
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOFLAGS: -mod=mod
+  GOPROXY: "off"
+  GOSUMDB: "off"
+  CGO_ENABLED: "0"
+  SIGNPATH_ON: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Version
+        run: |
+          v=$(sed -n 's/^const AppVersion = "\(.*\)"$/\1/p' cmd/saveharbor/app.go)
+          [ -n "$v" ] || { echo "::error::AppVersion not found"; exit 1; }
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match AppVersion v$v"; exit 1
+          fi
+          echo "SaveHarbor v$v"
+
+      - name: Private config (Google, Firebase)
+        env:
+          GOOGLE_CLIENT_JSON: ${{ secrets.GOOGLE_CLIENT_JSON }}
+          FIREBASE_CONFIG_JSON: ${{ secrets.FIREBASE_CONFIG_JSON }}
+        run: |
+          if [ -n "$GOOGLE_CLIENT_JSON" ] && [ -n "$FIREBASE_CONFIG_JSON" ]; then
+            printf '%s' "$GOOGLE_CLIENT_JSON" > cmd/saveharbor/google_client.json
+            printf '%s' "$FIREBASE_CONFIG_JSON" > cmd/saveharbor/firebase_config.json
+            echo "CONFIG=official" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "::error::GOOGLE_CLIENT_JSON and FIREBASE_CONFIG_JSON secrets are needed for a release build"; exit 1
+          else
+            cp cmd/saveharbor/google_client.example.json cmd/saveharbor/google_client.json
+            cp cmd/saveharbor/firebase_config.example.json cmd/saveharbor/firebase_config.json
+            echo "CONFIG=example" >> "$GITHUB_ENV"
+            echo "::warning::Test build without SaveHarbor's Google/Firebase settings: don't share it"
+          fi
+
+      - name: Tests
+        run: go test ./internal/...
+
+      - name: Vet (Windows)
+        run: GOOS=windows GOARCH=amd64 go vet ./internal/... ./cmd/saveharbor/... ./cmd/saveharbor-net/... ./cmd/mkpayload/... ./cmd/signupdate/... ./cmd/secretcheck/... ./cmd/relay/...
+
+      - name: Build the programs
+        run: |
+          mkdir -p dist/payload
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o dist/payload/SaveHarbor.exe ./cmd/saveharbor
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/payload/saveharbor-net.exe ./cmd/saveharbor-net
+          cp assets/wintun/wintun.dll dist/payload/wintun.dll
+
+      # ---- signing 1/2: the programs inside the setup and the update package
+      - name: Upload programs for signing
+        id: up-programs
+        if: env.SIGNPATH_ON == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: programs-unsigned
+          path: |
+            dist/payload/SaveHarbor.exe
+            dist/payload/saveharbor-net.exe
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Sign programs (SignPath)
+        if: env.SIGNPATH_ON == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'saveharbor' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.up-programs.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist/signed-programs
+
+      - name: Use the signed programs
+        if: env.SIGNPATH_ON == 'true'
+        run: |
+          cp dist/signed-programs/SaveHarbor.exe dist/payload/SaveHarbor.exe
+          cp dist/signed-programs/saveharbor-net.exe dist/payload/saveharbor-net.exe
+
+      - name: Build the setup
+        run: |
+          go run ./cmd/mkpayload dist/payload cmd/setup/payload.zip
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o dist/SaveHarbor-Setup.exe ./cmd/setup
+
+      # ---- signing 2/2: the setup itself
+      - name: Upload setup for signing
+        id: up-setup
+        if: env.SIGNPATH_ON == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: setup-unsigned
+          path: dist/SaveHarbor-Setup.exe
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Sign setup (SignPath)
+        if: env.SIGNPATH_ON == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'saveharbor' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: setup
+          github-artifact-id: ${{ steps.up-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist/signed-setup
+
+      - name: Use the signed setup
+        if: env.SIGNPATH_ON == 'true'
+        run: cp dist/signed-setup/SaveHarbor-Setup.exe dist/SaveHarbor-Setup.exe
+
+      - name: Secret check and update package
+        run: |
+          go run ./cmd/secretcheck dist
+          go run ./cmd/signupdate package dist
+          cp dist/SaveHarbor-Setup.exe dist/SaveHarbor-Kurulum.exe
+          rm -rf dist/payload dist/signed-programs dist/signed-setup
+          ( cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt )
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: SaveHarbor-v${{ env.VERSION }}-${{ env.SIGNPATH_ON == 'true' && 'signed' || 'unsigned' }}-${{ env.CONFIG }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          notes="docs/release-notes/$tag.md"
+          if [ ! -f "$notes" ]; then
+            awk -v v="**$VERSION**" 'index($0, v) == 1 {on=1; next} on && /^\*\*[0-9]/ {exit} on && /^- / {print}' docs/CHANGELOG.md > /tmp/notes.md
+            notes=/tmp/notes.md
+          fi
+          if [ "$SIGNPATH_ON" != "true" ]; then
+            printf '\n<!-- Built without code signing (SignPath not set up yet). -->\n' >> "$notes"
+          fi
+          files=(dist/SaveHarbor-Setup.exe dist/SaveHarbor-Kurulum.exe dist/SaveHarbor-v$VERSION-Guncelleme.zip dist/SHA256SUMS.txt)
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null); then
+            # Never touch a published release: installed SaveHarbors may already be downloading it.
+            [ "$draft" = "true" ] || { echo "::error::Release $tag is already published; not changing it"; exit 1; }
+            gh release upload "$tag" "${files[@]}" --clobber
+          else
+            gh release create "$tag" "${files[@]}" --draft --verify-tag --title "SaveHarbor $VERSION" --notes-file "$notes"
+          fi
+          echo "Draft release $tag is ready. Add the .zip.sig on your PC, then publish it."

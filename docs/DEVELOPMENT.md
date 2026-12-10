@@ -166,6 +166,8 @@ With an empty `sentry.json` (the default), crashes are only offered through "Rep
 
 Signature check: `go run ./cmd/signupdate verify dist/SaveHarbor-v0.9.0-Guncelleme.zip`.
 
+**Since 1.1.1** the files can be built on GitHub instead: push the tag and the Release build workflow makes a draft release (signed through SignPath once that is set up; see [CODE_SIGNING.md](CODE_SIGNING.md)). Download the draft's `-Guncelleme.zip`, sign it on your PC with `go run ./cmd/signupdate sign <key.txt> <zip>`, upload the `.sig` to the draft and publish.
+
 ## Known limits
 
 

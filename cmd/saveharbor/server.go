@@ -105,8 +105,9 @@ func (a *App) handler() http.Handler {
 	api("POST /api/games/{id}/remove", a.hRemove)
 	api("GET /api/removed", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.removedGames()) })
 	api("POST /api/games/{id}/conflict", a.hConflict)
-	api("POST /api/games/{id}/pin", a.hPin)       // 0.9.6
-	api("POST /api/games/{id}/export", a.hExport) // 0.9.6
+	api("POST /api/games/{id}/pin", a.hPin)                    // 0.9.6
+	api("POST /api/games/{id}/export", a.hExport)              // 0.9.6
+	api("POST /api/games/{id}/delete-backup", a.hDeleteBackup) // 1.1.1
 	api("POST /api/removed/restore", a.hRemovedRestore)
 	api("GET /api/games/{id}/mods", a.hMods)
 	api("POST /api/games/{id}/mods/folder", a.hModFolder)

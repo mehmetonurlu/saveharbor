@@ -426,6 +426,12 @@ class H(BaseHTTPRequestHandler):
             (MC_PINS.add if b.get("pin") else MC_PINS.discard)(b.get("name"))
             c = len(MC_PINS)
             return self.send(200, dict(ok=True, pinned=b.get("pin"), count=c, limit=20, warn=c >= 17, full=c >= 20, outside=False, driveErr=""))
+        if self.path.endswith("/delete-backup"):  # 1.1.1
+            n = int(self.headers.get("Content-Length") or 0)
+            b = json.loads(self.rfile.read(n) or b"{}")
+            if b.get("name") in MC_PINS:
+                return self.send(400, dict(error="bu yedek sabitlenmiş; önce sabitlemeyi kaldır, sonra sil"))
+            return self.send(200, dict(ok=True, local=b.get("where") != "cloud", cloud=b.get("where") != "local"))
         if self.path == "/api/coop/diag":
             return self.send(200, dict(nat="orta", ipv6=True, upnp=False, relay="ok 41ms", conflict="", myIp="10.77.23.188"))
         if self.path == "/api/coop/invite":

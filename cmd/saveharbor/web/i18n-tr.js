@@ -846,4 +846,18 @@ const SH_TR = {
   "Bio saved.": "Bio kaydedildi.",
   "Removed from your profile.": "Profilinden kaldırıldı.",
   "Only play with people you trust. Never run a game file or program someone sent you.": "Sadece güvendiğin kişilerle oyna. Birinin gönderdiği oyun dosyasını ya da programı asla çalıştırma.",
+  // 1.1.1: yedek silme
+  "Delete this backup": "Bu yedeği sil",
+  "This backup is pinned. Unpin it first, then delete it.": "Bu yedek sabitlenmiş. Önce sabitlemeyi kaldır, sonra sil.",
+  "The copy on Drive goes to Drive's trash; you can bring it back from there for 30 days.": "Drive'daki kopya Drive'ın çöp kutusuna gider; 30 gün boyunca oradan geri alabilirsin.",
+  "The copy on this PC is deleted for good.": "Bu bilgisayardaki kopya kalıcı olarak silinir.",
+  "<b>This is the newest backup on Drive.</b> Your other PCs will see the one before it as the newest.": "<b>Bu, Drive'daki en yeni yedek.</b> Diğer bilgisayarların bir önceki yedeği en yeni olarak görür.",
+  "Delete the backup from <b>{0}</b>?": "<b>{0}</b> tarihli yedek silinsin mi?",
+  "From this PC": "Bu bilgisayardan",
+  "From Drive": "Drive'dan",
+  "From both": "İkisinden de",
+  "Delete backup": "Yedeği sil",
+  "Backup deleted from this PC and Drive.": "Yedek bu bilgisayardan ve Drive'dan silindi.",
+  "Backup moved to Drive's trash.": "Yedek Drive'ın çöp kutusuna taşındı.",
+  "Backup deleted from this PC.": "Yedek bu bilgisayardan silindi.",
 };

@@ -131,3 +131,46 @@ func TestNeverGameProcess(t *testing.T) {
 		}
 	}
 }
+
+// 1.1.1: launcher'ın penceresi oyun sayılmaz, oyunun penceresi sayılır.
+func TestIsMinecraftWindowTitle(t *testing.T) {
+	game := []string{"Minecraft 26.4", "Minecraft* 1.21.4 - Singleplayer", "Minecraft 1.20.1 - Multiplayer (3rd-party Server)",
+		"Minecraft 25w14a", "Minecraft* 26.1.2", " Minecraft 1.8.9", "Minecraft* 1.21.4 - Minecraft Realms"}
+	for _, s := range game {
+		if !IsMinecraftWindowTitle(s, true) || !IsMinecraftWindowTitle(s, false) {
+			t.Errorf("%q oyun penceresi sayılmalı", s)
+		}
+	}
+	never := []string{"Minecraft Launcher", "Minecraft", "Minecraft: Java Edition", "Minecraft Dungeons", "TLauncher 2.9",
+		"Minecraft Legends", ""}
+	for _, s := range never {
+		if IsMinecraftWindowTitle(s, true) || IsMinecraftWindowTitle(s, false) {
+			t.Errorf("%q oyun penceresi sayılmamalı", s)
+		}
+	}
+	// Java olmayan bir programın başlığında sürüm geçmesi (not dosyası, video) oyun sayılmaz.
+	for _, s := range []string{"Minecraft 1.21 notlar.txt - Not Defteri", "Minecraft 26.4 inceleme.mp4 - PotPlayer"} {
+		if IsMinecraftWindowTitle(s, false) {
+			t.Errorf("%q Java değilken oyun sayılmamalı", s)
+		}
+	}
+	// Modlu oyunlar başlığa ek yazabilir: Java sürecinde kabul edilir.
+	if !IsMinecraftWindowTitle("Minecraft* 1.20.1 - Fabric", true) {
+		t.Error("Java sürecindeki modlu başlık sayılmalı")
+	}
+}
+
+// 1.1.1: Minecraft launcher'ları asla oyun sayılmaz (oyun Java ile ayrı açılır).
+func TestMinecraftLaunchersNeverGame(t *testing.T) {
+	for _, n := range []string{`C:\XboxGames\Minecraft Launcher\Content\Minecraft.exe`, `C:\Program Files (x86)\Minecraft Launcher\MinecraftLauncher.exe`,
+		"TLauncher.exe", "SKlauncher.exe", "PrismLauncher.exe", "MultiMC.exe", "Modrinth App.exe", "Lunar Client.exe"} {
+		if !NeverGameProcess(n) {
+			t.Errorf("%s oyun sayılmamalı", n)
+		}
+	}
+	for _, n := range []string{"javaw.exe", "java.exe", "Dungeons.exe", "Minecraft.Windows.exe"} {
+		if NeverGameProcess(n) {
+			t.Errorf("%s oyun olabilmeli", n)
+		}
+	}
+}

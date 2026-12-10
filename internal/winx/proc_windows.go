@@ -7,6 +7,7 @@
 package winx
 
 import (
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -108,4 +109,46 @@ func ProcessCommandLine(pid uint32) string {
 		u[i] = uint16(buf[off+2*i]) | uint16(buf[off+2*i+1])<<8
 	}
 	return syscall.UTF16ToString(u)
+}
+
+// ---------------------------------------------------------------- görünür pencere başlıkları (1.1.1)
+
+var (
+	procEnumWindows              = user32.NewProc("EnumWindows")
+	procGetWindowTextW           = user32.NewProc("GetWindowTextW")
+	procGetWindowTextLengthW     = user32.NewProc("GetWindowTextLengthW")
+	procIsWindowVisibleTitle     = user32.NewProc("IsWindowVisible")
+	procGetWindowThreadProcessId = user32.NewProc("GetWindowThreadProcessId")
+
+	titlesMu  sync.Mutex
+	titlesOut map[uint32][]string
+	// syscall.NewCallback kalıcı bir kayıt açar (sayısı sınırlı): bir kez oluşturulur.
+	titlesCB = syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
+		if v, _, _ := procIsWindowVisibleTitle.Call(hwnd); v == 0 {
+			return 1
+		}
+		n, _, _ := procGetWindowTextLengthW.Call(hwnd)
+		if n == 0 || n > 512 {
+			return 1
+		}
+		buf := make([]uint16, n+1)
+		procGetWindowTextW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), n+1)
+		var pid uint32
+		procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+		if pid != 0 {
+			titlesOut[pid] = append(titlesOut[pid], syscall.UTF16ToString(buf))
+		}
+		return 1
+	})
+)
+
+// WindowTitles görünür üst düzey pencerelerin başlıkları, süreç kimliğine göre.
+func WindowTitles() map[uint32][]string {
+	titlesMu.Lock()
+	defer titlesMu.Unlock()
+	titlesOut = map[uint32][]string{}
+	procEnumWindows.Call(titlesCB, 0)
+	out := titlesOut
+	titlesOut = nil
+	return out
 }

@@ -759,6 +759,7 @@ body.ovl-on #modal { z-index: 92; }
 .tl-acts .iconbtn { color: var(--dim); }
 .tl-acts .iconbtn:hover { color: var(--text); }
 .tl-acts .iconbtn.pinbtn.on { color: var(--yellow); }
+.tl-acts .iconbtn.delbtn:hover { color: var(--err); } /* 1.1.1 */
 .tl-item.pinned .tl-shot { border-color: rgba(243,227,60,.45); }
 .pill.pin { display: inline-flex; align-items: center; gap: 4px; }
 .pill.pin svg { width: 10px; height: 10px; fill: currentColor; }

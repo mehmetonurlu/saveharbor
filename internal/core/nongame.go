@@ -207,7 +207,12 @@ var neverGameExact = map[string]bool{
 	"ubisoftconnect.exe": true, "upc.exe": true, "uplaywebcore.exe": true, "ubisoftgamelauncher.exe": true,
 	"battle.net.exe": true, "agent.exe": true, "riotclientservices.exe": true, "riotclientux.exe": true,
 	"riotclientuxrender.exe": true, "riotclientcrashhandler.exe": true, "vgc.exe": true, "vgtray.exe": true,
-	"tlauncher.exe": true, "minecraftlauncher.exe": true, "saveharbor.exe": true, "overwolf.exe": true,
+	"tlauncher.exe": true, "minecraftlauncher.exe": true,
+	// Minecraft launcher'ları (1.1.1): oyunu açan program, oyunun kendisi değil. Oyun Java ile ayrı açılır.
+	"minecraft.exe": true, "minecraftlauncher.windows.exe": true, "sklauncher.exe": true, "prismlauncher.exe": true,
+	"multimc.exe": true, "atlauncher.exe": true, "modrinth app.exe": true, "modrinthapp.exe": true, "gdlauncher.exe": true,
+	"gdlauncher carbon.exe": true, "lunar client.exe": true, "badlion client.exe": true, "feather launcher.exe": true,
+	"polymc.exe": true, "ftb app.exe": true, "technic launcher.exe": true, "tlauncher legacy.exe": true, "saveharbor.exe": true, "overwolf.exe": true,
 	"curseforge.exe": true, "playnite.desktopapp.exe": true, "playnite.fullscreenapp.exe": true,
 	// Microsoft / Xbox / Windows
 	"msedgewebview2.exe": true, "msedge.exe": true, "explorer.exe": true, "cmd.exe": true, "conhost.exe": true,

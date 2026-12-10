@@ -647,6 +647,8 @@ function timelineHTML(g, d) {
         <button class="iconbtn sm pinbtn ${it.pinned ? 'on' : ''}" data-act="pin" data-id="${g.id}" data-name="${esc(fname)}" data-cloud="${esc(it.cloud ? it.cloud.id : '')}" data-ver="${esc(it.version)}" data-world="${esc(it.world)}" data-pin="${it.pinned ? '0' : '1'}"
           title="${it.pinned ? tx("Unpin") : tx("Pin: never deleted automatically")}">${I.pin}</button>
         <button class="iconbtn sm" data-act="exportBackup" data-id="${g.id}" data-src="${src}" data-ref="${esc(ref)}" title="${tx("Export: save a copy to a folder on your PC")}">${I.exp}</button>
+        <button class="iconbtn sm delbtn" data-act="deleteBackup" data-id="${g.id}" data-name="${esc(fname)}" data-cloud="${esc(it.cloud ? it.cloud.id : '')}" data-local="${it.local ? '1' : ''}" data-newest="${it.cloudNewest ? '1' : ''}" data-pinned="${it.pinned ? '1' : ''}" data-date="${esc(it.at)}"
+          title="${tx("Delete this backup")}">${I.trash}</button>
         <button class="btn outline small" data-act="restore" data-src="${src}" data-ref="${esc(ref)}" data-date="${esc(it.at)}" data-world="${esc(it.worldName || '')}" data-ver="${esc(it.world ? verLabel(it.version) : '')}" data-id="${g.id}" title="${tx("Go back to this save")}">${I.down}${tx("Restore")}</button></div></div>`;
   });
   if (!list.length) html = `<p class="dim">${tx("Nothing here with this filter.")}</p>`;
@@ -1379,6 +1381,32 @@ const ACT = {
     else if (r.pinned && r.warn) toast(tx("{0} of {1} backups here are pinned. Keep a copy of the important ones on your PC too (Export).", r.count, r.limit), 'info');
     else toast(r.pinned ? tx("Pinned. This backup won't be deleted automatically.") : tx("Unpinned."), 'success');
     if (S.detailId === d.id) { await loadDetail(); renderDetail(); }
+  },
+  // 1.1.1: yedek silme (bu bilgisayar / Drive / ikisi). Sabitli yedek silinmez; Drive'daki kopya çöp kutusuna gider.
+  deleteBackup: async (d) => {
+    if (d.pinned) { toast(tx("This backup is pinned. Unpin it first, then delete it."), 'error'); return; }
+    const hasLocal = !!d.local, hasCloud = !!d.cloud;
+    const notes = [];
+    if (hasCloud) notes.push(tx("The copy on Drive goes to Drive's trash; you can bring it back from there for 30 days."));
+    if (hasLocal) notes.push(tx("The copy on this PC is deleted for good."));
+    if (hasCloud && d.newest) notes.push(tx("<b>This is the newest backup on Drive.</b> Your other PCs will see the one before it as the newest."));
+    const body = `<p>${tx("Delete the backup from <b>{0}</b>?", esc(fmtDate(d.date)))}</p>${notes.map((n) => `<p class="note">${n}</p>`).join('')}`;
+    const buttons = [{ label: tx("Cancel"), cls: 'outline', value: null }];
+    if (hasLocal && hasCloud) {
+      buttons.push({ label: tx("From this PC"), cls: 'outline', value: 'local' }, { label: tx("From Drive"), cls: 'outline', value: 'cloud' }, { label: tx("From both"), cls: 'danger', value: 'both' });
+    } else {
+      buttons.push({ label: tx("Delete"), cls: 'danger', value: hasLocal ? 'local' : 'cloud' });
+    }
+    const where = await modal(tx("Delete backup"), body, buttons);
+    if (!where) return;
+    const msg = where === 'both' ? tx("Backup deleted from this PC and Drive.") : where === 'cloud' ? tx("Backup moved to Drive's trash.") : tx("Backup deleted from this PC.");
+    const r = await act(() => api(`/api/games/${d.id}/delete-backup`, { name: d.name, cloudId: where === 'local' ? '' : d.cloud, where }), msg);
+    if (!r) return;
+    if (S.detailId === d.id) {
+      await loadDetail();
+      if (where !== 'local') { S.cloud = null; loadCloud(true); }
+      renderDetail();
+    }
   },
   exportBackup: async (d) => {
     const r = await act(() => api(`/api/games/${d.id}/export`, { source: d.src, ref: d.ref }));

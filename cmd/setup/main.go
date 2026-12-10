@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	version      = "1.1.0"
+	version      = "1.1.1"
 	iconID       = 1
 	uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\SaveHarbor`
 )

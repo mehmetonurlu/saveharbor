@@ -109,6 +109,24 @@ func IsMinecraftClient(cmdline string) bool {
 	return false
 }
 
+// reMinecraftTitle Minecraft Java penceresinin başlığı: "Minecraft 26.4", "Minecraft* 1.21.4 - Singleplayer",
+// "Minecraft 25w14a". Launcher'ın penceresi ("Minecraft Launcher") ve Bedrock ("Minecraft", sürümsüz) eşleşmez.
+var (
+	reMinecraftTitle      = regexp.MustCompile(`^Minecraft\*?\s+(\d+(\.\d+)+|\d{2}w\d{2}[a-z])([\s\-:]|$)`)
+	reMinecraftTitleExact = regexp.MustCompile(`^Minecraft\*?\s+(\d+(\.\d+)+|\d{2}w\d{2}[a-z])(\s+-\s+(Singleplayer|Multiplayer( \(.*\))?|Minecraft Realms|Realms))?$`)
+)
+
+// IsMinecraftWindowTitle pencere başlığı açık bir Minecraft Java oyununa mı ait (1.1.1)? Oyunun komut satırı
+// okunamadığında ya da oyun başka bir yoldan açıldığında yedek tanıma. java: pencere bir Java sürecinin mi? Değilse
+// başlık birebir oyunun biçiminde olmalı ("Minecraft 1.21 notlar.txt - Not Defteri" gibi başlıklar sayılmasın).
+func IsMinecraftWindowTitle(title string, java bool) bool {
+	t := strings.TrimSpace(title)
+	if java {
+		return reMinecraftTitle.MatchString(t)
+	}
+	return reMinecraftTitleExact.MatchString(t)
+}
+
 // MinecraftGameDir Minecraft istemcisinin komut satırındaki --gameDir değeri ("" = yok).
 func MinecraftGameDir(cmdline string) string {
 	i := strings.Index(strings.ToLower(cmdline), "--gamedir")

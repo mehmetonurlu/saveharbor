@@ -36,6 +36,7 @@ func (a *App) monitorLoop() {
 	type procInfo struct {
 		name, path string
 		mc         int8 // Minecraft istemcisi mi: 0 bakılmadı, 1 evet, 2 hayır
+		mcTries    int8 // komut satırı okunamadıysa kaç kez denendi (1.1.1)
 		mcDir      string
 	}
 	mcAdding := false
@@ -123,9 +124,16 @@ func (a *App) monitorLoop() {
 			}
 			if id == "" && core.IsJavaExe(pi.name) {
 				if pi.mc == 0 {
-					pi.mc = 2
-					if cl := winx.ProcessCommandLine(pid); core.IsMinecraftClient(cl) {
+					// 1.1.1: komut satırı okunamadıysa (süreç yeni açılıyor, erişim yok) "Minecraft değil" diye
+					// kalıcı işaretlenmez; birkaç tur daha denenir. Önceden oyun o oturum boyunca görünmez kalıyordu.
+					cl := winx.ProcessCommandLine(pid)
+					switch {
+					case core.IsMinecraftClient(cl):
 						pi.mc, pi.mcDir = 1, core.MinecraftGameDir(cl)
+					case cl != "" || pi.mcTries >= 5:
+						pi.mc = 2
+					default:
+						pi.mcTries++
 					}
 				}
 				if pi.mc == 1 {
@@ -145,6 +153,38 @@ func (a *App) monitorLoop() {
 				id = ""
 			}
 			if id != "" {
+				nowRunning[id] = true
+				if pids[id] == nil {
+					pids[id] = map[uint32]bool{}
+				}
+				pids[id][pid] = true
+				if trigger[id] == "" {
+					trigger[id] = pi.path
+				}
+			}
+		}
+
+		// 1.1.1: Minecraft açık görünmüyorsa pencere başlığına da bakılır ("Minecraft 26.4"). Komut satırı okunamayan ya da
+		// javaw.exe dışında bir adla açılan oyun da böylece sayılır. Launcher'ın penceresi ("Minecraft Launcher") eşleşmez.
+		if mcID != "" && !minecraftSeen(nowRunning, mcDirs) {
+			for pid, titles := range winx.WindowTitles() {
+				pi := procs[pid]
+				if pi == nil || pi.path == "" || pi.path == self || core.NeverGameProcess(pi.path) {
+					continue
+				}
+				java := core.IsJavaExe(pi.name)
+				if !slices.ContainsFunc(titles, func(t string) bool { return core.IsMinecraftWindowTitle(t, java) }) {
+					continue
+				}
+				id := mcID
+				if pi.mcDir != "" {
+					if d := mcDirs[core.WinKey(pi.mcDir)]; d != "" {
+						id = d
+					}
+				}
+				if ignore[id+"|"+pi.path] {
+					continue
+				}
 				nowRunning[id] = true
 				if pids[id] == nil {
 					pids[id] = map[uint32]bool{}
@@ -323,4 +363,14 @@ func (a *App) hUnignoreExe(w http.ResponseWriter, r *http.Request) {
 	})
 	a.save()
 	writeJSON(w, ok())
+}
+
+// minecraftSeen kütüphanedeki Minecraft kurulumlarından biri bu turda açık bulundu mu (1.1.1)?
+func minecraftSeen(running map[string]bool, mcDirs map[string]string) bool {
+	for _, id := range mcDirs {
+		if running[id] {
+			return true
+		}
+	}
+	return false
 }
