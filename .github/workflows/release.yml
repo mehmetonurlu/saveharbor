@@ -10,6 +10,8 @@
 #     A draft is invisible to installed SaveHarbors; nothing reaches users until the owner publishes it.
 #   - "Run workflow" (manual): the same build as a test, without a release. It works without the private config
 #     secrets too (the build then has no Google/Firebase settings and must not be shared).
+#   - "Run workflow" with "Create the tag and a draft release" ticked (on main): creates the vX.Y.Z tag from
+#     AppVersion itself and makes the same draft release as a pushed tag. No git needed on the owner's PC.
 #
 # The update package's Ed25519 signature (.zip.sig) is NOT made here: that key never leaves the owner's PC.
 #
@@ -26,6 +28,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Create the vX.Y.Z tag (from AppVersion) and a draft release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write # draft release (tag builds only)
@@ -41,6 +48,7 @@ env:
   GOSUMDB: "off"
   CGO_ENABLED: "0"
   SIGNPATH_ON: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+  RELEASE: ${{ github.ref_type == 'tag' || inputs.release == true }}
 
 jobs:
   build:
@@ -64,6 +72,9 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
             echo "::error::Tag $GITHUB_REF_NAME doesn't match AppVersion v$v"; exit 1
           fi
+          if [ "$RELEASE" = "true" ] && [ "$GITHUB_REF_TYPE" != "tag" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::A release can only be made from main"; exit 1
+          fi
           echo "SaveHarbor v$v"
 
       - name: Private config (Google, Firebase)
@@ -75,7 +86,7 @@ jobs:
             printf '%s' "$GOOGLE_CLIENT_JSON" > cmd/saveharbor/google_client.json
             printf '%s' "$FIREBASE_CONFIG_JSON" > cmd/saveharbor/firebase_config.json
             echo "CONFIG=official" >> "$GITHUB_ENV"
-          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+          elif [ "$RELEASE" = "true" ]; then
             echo "::error::GOOGLE_CLIENT_JSON and FIREBASE_CONFIG_JSON secrets are needed for a release build"; exit 1
           else
             cp cmd/saveharbor/google_client.example.json cmd/saveharbor/google_client.json
@@ -181,11 +192,20 @@ jobs:
           retention-days: 30
 
       - name: Draft release
-        if: github.ref_type == 'tag'
+        if: env.RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="$GITHUB_REF_NAME"
+          tag="v$VERSION"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            # Manual release: make the tag on this exact commit (a tag made with this token starts no second build).
+            if sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+              [ "$sha" = "$GITHUB_SHA" ] || { echo "::error::Tag $tag already exists on another commit ($sha)"; exit 1; }
+            else
+              gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null
+              echo "Created tag $tag on $GITHUB_SHA"
+            fi
+          fi
           notes="docs/release-notes/$tag.md"
           if [ ! -f "$notes" ]; then
             awk -v v="**$VERSION**" 'index($0, v) == 1 {on=1; next} on && /^\*\*[0-9]/ {exit} on && /^- / {print}' docs/CHANGELOG.md > /tmp/notes.md
