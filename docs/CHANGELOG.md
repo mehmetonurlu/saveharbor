@@ -3,6 +3,13 @@
 [← Back to the README](../README.md)
 
 
+**0.9.6** — Harbor theme, colors of your own
+- **Harbor theme:** Settings → Appearance switches SaveHarbor to a navy-and-teal look with rounded cards, the Inter font, an icon-only rail with a gliding highlight, your account in the top bar and thin sea lines at the bottom of the window. Motion is calm: pages and side panels slide in once, dialogs and toasts fade, the tab underline glides. Windows' "Show animations" setting turns motion off. Switching shows a short curtain with the new logo.
+- **The program changes, not just the page:** window and tray icon, title bar colors, notification cards (rounded in Harbor) and SaveHarbor's icon on the desktop, Start menu, a pinned taskbar shortcut and Settings → Apps follow the theme. The exe carries both icons; the setup wizard keeps the chosen one, and SaveHarbor restores it at start if a shortcut was rewritten.
+- **Colors in both themes:** six presets per theme, or pick the accent, secondary and background colors by hand with a live preview. Each theme keeps its own colors; backgrounds stay dark, light accents get dark button text, error messages stay red.
+- Classic looks exactly as before unless you change its colors. Nothing about features, data or saves depends on the theme.
+- `tools/make_assets.py` draws the Harbor icon too (second icon group in the exe), `tools/ui_preview.py` remembers the theme (`&theme=harbor`).
+
 **0.9.5** — The library choice reaches everyone
 - **Asked on updates too:** 0.9.3 asked how the library should be built only on new installs, so most people (who update in the app or run setup over an existing install) never saw it and their library kept filling up with every program found. The setup wizard now shows the Library step on updates as well, with the current setting picked (the recommended "I'll build my library myself" when it was never chosen), and a SaveHarbor that updated itself asks once on its next start.
 - **Start your library over:** picking "I'll build my library myself" over a library that filled up on its own moves its games to the **Add game** list instead of deleting them. Each keeps its play time, save folders, backups and Drive folder, and comes back exactly as it was when ticked. Favorites, games added by hand and a game that's running stay in the library. The list shows each game's play time and whether its saves are backed up.

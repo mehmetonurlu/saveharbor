@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -117,12 +118,17 @@ $owner.Close()`
 
 // CreateShortcut .lnk kısayolu oluşturur.
 func CreateShortcut(lnk, target, args, workdir, icon, desc string) error {
+	return CreateShortcutIcon(lnk, target, args, workdir, icon, 0, desc)
+}
+
+// CreateShortcutIcon kısayolu icon dosyasındaki index'inci ikonla oluşturur (0.9.6: Liman teması 1).
+func CreateShortcutIcon(lnk, target, args, workdir, icon string, index int, desc string) error {
 	_ = os.MkdirAll(filepath.Dir(lnk), 0o755)
 	s := `$s = (New-Object -ComObject WScript.Shell).CreateShortcut(` + PSQuote(lnk) + `)
 $s.TargetPath = ` + PSQuote(target) + `
 $s.Arguments = ` + PSQuote(args) + `
 $s.WorkingDirectory = ` + PSQuote(workdir) + `
-$s.IconLocation = ` + PSQuote(icon+",0") + `
+$s.IconLocation = ` + PSQuote(icon+","+strconv.Itoa(index)) + `
 $s.Description = ` + PSQuote(desc) + `
 $s.Save()
 [IO.File]::WriteAllText(%%OUT%%, 'ok')`

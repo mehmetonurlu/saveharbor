@@ -7,7 +7,7 @@
 """UI preview server (for development).
 
 Opens the interface in a browser with fake data, no Windows needed:
-    python tools/ui_preview.py      ->  http://127.0.0.1:47900/?t=x   (Turkish: &lang=tr)
+    python tools/ui_preview.py      ->  http://127.0.0.1:47900/?t=x   (Turkish: &lang=tr, Harbor theme: &theme=harbor)
 Images are abstract placeholders drawn with Pillow (not real game art).
 """
 import io
@@ -256,7 +256,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/state":
             return self.send(200, STATE)
         if p == "/api/status":
-            return self.send(200, dict(rev=1, running={"g07": 4380} if "run" in sys.argv else {}, runExe={"g07": "UnityHelperTool.exe"} if "run" in sys.argv else {}, busy={}, events=[], lastEvent=0, scanning=False, social=1, coop=1, update=UPD))
+            return self.send(200, dict(rev=STATE["rev"], running={"g07": 4380} if "run" in sys.argv else {}, runExe={"g07": "UnityHelperTool.exe"} if "run" in sys.argv else {}, busy={}, events=[], lastEvent=0, scanning=False, social=1, coop=1, update=UPD))
         if p == "/api/social":
             return self.send(200, SOCIAL)
         if p == "/api/coop":
@@ -290,11 +290,28 @@ class H(BaseHTTPRequestHandler):
                                            suggestions=["r6\\scripts", "bin\\x64\\plugins\\cyber_engine_tweaks\\mods"]))
         f = os.path.join(WEB, "index.html" if p == "/" else p.lstrip("/"))
         if os.path.isfile(f):
-            ct = {"html": "text/html; charset=utf-8", "css": "text/css", "js": "application/javascript", "png": "image/png"}[f.rsplit(".", 1)[1]]
+            ct = {"html": "text/html; charset=utf-8", "css": "text/css", "js": "application/javascript", "png": "image/png",
+                  "svg": "image/svg+xml", "woff2": "font/woff2"}[f.rsplit(".", 1)[1]]
             return self.send(200, open(f, "rb").read(), ct)
         self.send(404, {"error": "yok"})
 
     def do_POST(self):
+        if self.path == "/api/settings":  # 0.9.6: tema ve renkler önizlemede de kalsın
+            n = int(self.headers.get("Content-Length") or 0)
+            b = json.loads(self.rfile.read(n) or b"{}")
+            st = STATE["settings"]
+            if b.get("theme") in ("classic", "harbor"):
+                st["theme"] = b["theme"]
+            if isinstance(b.get("palette"), dict):
+                p = dict(b["palette"])
+                t = p.pop("theme", "")
+                st.setdefault("palettes", {})
+                if p:
+                    st["palettes"][t] = p
+                else:
+                    st["palettes"].pop(t, None)
+            STATE["rev"] += 1
+            return self.send(200, {"ok": True})
         if self.path == "/api/library-mode":
             n = int(self.headers.get("Content-Length") or 0)
             b = json.loads(self.rfile.read(n) or b"{}")

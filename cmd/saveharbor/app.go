@@ -30,7 +30,7 @@ import (
 	"saveharbor/internal/winx"
 )
 
-const AppVersion = "0.9.5"
+const AppVersion = "0.9.6"
 
 // Settings kullanıcı ayarları.
 type Settings struct {
@@ -71,6 +71,12 @@ type Settings struct {
 	// önceki kurulumlar): uygulama bir kez sorar, o zamana kadar otomatik gibi davranır.
 	// Kurulum sihirbazında (yeni kurulum ve güncelleme), ilk açılışta ya da Ayarlar → Oyun klasörleri'nden seçilir.
 	LibraryMode string `json:"libraryMode,omitempty"`
+
+	// 0.9.6: tema. "classic" (boş) ya da "harbor" (Liman). Her temanın renkleri ayrı tutulur.
+	Theme      string             `json:"theme,omitempty"`
+	Palettes   map[string]Palette `json:"palettes,omitempty"`
+	IconTheme  string             `json:"iconTheme,omitempty"`  // kısayol ikonlarının en son uydurulduğu tema
+	IconStamps map[string]int64   `json:"iconStamps,omitempty"` // o sırada kısayolların değişme zamanı
 }
 
 // manualLibrary kullanıcı kütüphanesini kendisi mi oluşturuyor (0.9.3)?
@@ -234,6 +240,7 @@ type Event struct {
 // App uygulamanın tüm durumu.
 type App struct {
 	mu       sync.Mutex
+	iconMu   sync.Mutex // kısayol ikonları sırayla değişsin (0.9.6)
 	dir      string
 	data     dataFile
 	rev      int64
@@ -717,7 +724,7 @@ func (a *App) initLanguage() {
 
 // pageURL is the window's address; it carries the language so the UI starts in it.
 func (a *App) pageURL() string {
-	return fmt.Sprintf("http://127.0.0.1:%d/?t=%s&lang=%s", a.port, a.token, i18n.Lang())
+	return fmt.Sprintf("http://127.0.0.1:%d/?t=%s&lang=%s&theme=%s", a.port, a.token, i18n.Lang(), a.settings().themeName())
 }
 
 func (a *App) getManifest() *core.Index {
