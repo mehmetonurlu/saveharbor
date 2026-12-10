@@ -19,6 +19,7 @@ const S = {
   detailId: null, tab: 'general', detail: null, cloud: null, cloudFor: '', mods: null, loading: {},
   profile: null, cmp: {}, welcomed: false, upd: {},
   tl: pref('tl', 'all'), removed: null, crash: null, sentry: false, found: 0,
+  tlVer: 'all', tlWorld: 'all', // 0.9.6: Minecraft zaman çizelgesinde seçili sürüm ve dünya ('' = eski, bütün dünyaları kapsayan yedekler)
 };
 // 0.9.3: the user builds the library from the games found on this PC (setup wizard / Settings → Game folders).
 const manualLib = () => !!(S.settings && S.settings.libraryMode === 'manual');
@@ -38,6 +39,8 @@ const I = {
   plus: '<svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></svg>',
   search: '<svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24"><path d="M14.5 2.5 21.5 9.5l-1.6 1.6-1.4-.6-3.6 3.6.4 4.1-1.6 1.6-3.9-3.9L5 20.7 3.3 19l4.8-4.8-3.9-3.9 1.6-1.6 4.1.4 3.6-3.6-.6-1.4z"/></svg>',
+  exp: '<svg viewBox="0 0 24 24"><path d="M11 3h2v9.2l3.3-3.3 1.4 1.4-5.7 5.7-5.7-5.7 1.4-1.4 3.3 3.3zM4 18h16v3H4z"/></svg>',
 };
 
 // ---------------------------------------------------------------- yardımcılar
@@ -96,6 +99,14 @@ const runSec = (id) => (S.running[id] ?? 0) + Math.floor((Date.now() - S.runAt) 
 const isRunning = (id) => S.running[id] !== undefined;
 const ruleCount = (g) => (g.saveRules || []).filter((r) => !(g.ignoredRules || []).includes(r)).length + (g.userRules || []).length;
 const SRC = { gog: 'GOG', registry: tx("Installed program"), folder: tx("Game folder"), manual: tx("Added manually"), minecraft: 'Java' };
+// 0.9.6: Minecraft'ın yedekleri sürüm ve dünya bazında tutulur.
+const isSlots = (g) => !!g && g.source === 'minecraft' && (g.saveRules || []).includes('<base>/saves') && !(g.ignoredRules || []).includes('<base>/saves');
+const verCmp = (a, b) => (a === 'v-unknown') - (b === 'v-unknown') || b.localeCompare(a, 'en', { numeric: true });
+const verLabel = (v) => (v === 'v-unknown' ? tx("Unknown version") : v);
+const sameKey = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+// Dünyanın kimliği: klasör + tohum etiketi (başka bilgisayardaki aynı adlı klasör ayrı bir dünya olabilir).
+const wkey = (x) => `${x.world || x.folder || ''}#${x.seed || ''}`;
+const wfolder = (k) => { const i = String(k).lastIndexOf('#'); return i < 0 ? String(k) : String(k).slice(0, i); };
 
 // ---------------------------------------------------------------- bildirim & pencere
 function toast(text, kind = 'info', route = '') {
@@ -187,6 +198,7 @@ function route() {
   if (parts[0] === 'game' && parts[1]) {
     if (S.detailId !== parts[1]) {
       S.detailId = parts[1]; S.detail = null; S.cloud = null; S.mods = null; S.tab = parts[2] || 'general';
+      S.tlVer = 'all'; S.tlWorld = 'all';
       $('#view').scrollTop = 0;
       loadDetail().then(renderDetail);
       loadCompare(parts[1]);
@@ -498,24 +510,89 @@ function timelineItems(d) {
   const items = [];
   const byHash = {};
   (d.backups || []).forEach((b) => {
-    const it = { at: b.created, local: b, cloud: null, hash: b.hash, play: b.play || 0, reason: b.reason, size: b.size, files: b.files, machine: b.machine, shot: b.shot ? b.name : '' };
+    const it = { at: b.created, local: b, cloud: null, hash: b.hash, play: b.play || 0, reason: b.reason, size: b.size, files: b.files, machine: b.machine, shot: b.shot ? b.name : '',
+      version: b.version || '', world: b.world || '', worldName: b.worldName || '', seed: b.seed || '', pinned: !!b.pinned };
     items.push(it);
     if (b.hash && b.reason !== 'geri-yukleme-oncesi' && !byHash[b.hash]) byHash[b.hash] = it;
   });
   const cloud = (S.cloud && S.cloud.backups) || [];
   cloud.forEach((c, i) => {
     const m = c.hash && byHash[c.hash];
-    if (m && !m.cloud) { m.cloud = c; m.cloudNewest = i === 0; if (!m.play) m.play = c.play || 0; return; }
-    items.push({ at: c.created, local: null, cloud: c, cloudNewest: i === 0, hash: c.hash, play: c.play || 0, reason: '', size: c.size, machine: c.machine, shot: '' });
+    if (m && !m.cloud) { m.cloud = c; m.cloudNewest = i === 0; if (!m.play) m.play = c.play || 0; m.pinned = m.pinned || !!c.pinned; return; }
+    items.push({ at: c.created, local: null, cloud: c, cloudNewest: i === 0, hash: c.hash, play: c.play || 0, reason: '', size: c.size, machine: c.machine, shot: '',
+      version: c.version || '', world: c.world || '', worldName: c.worldName || '', seed: c.seed || '', pinned: !!c.pinned });
   });
   items.sort((a, b) => new Date(b.at) - new Date(a.at));
   return items;
 }
 
+// 0.9.6: Minecraft: önce sürüm, sonra o sürümdeki dünya seçilir.
+function slotFilterHTML(d, all) {
+  const vers = {};
+  all.forEach((it) => { const v = it.world ? it.version : ''; vers[v] = (vers[v] || 0) + 1; });
+  (d.worlds || []).forEach((w) => { if (!(w.version in vers)) vers[w.version] = 0; });
+  if (S.tlVer !== 'all' && !(S.tlVer in vers)) S.tlVer = 'all';
+  const vlist = Object.keys(vers).filter(Boolean).sort(verCmp);
+  const vopts = [`<option value="all">${tx("All versions")}</option>`,
+    ...vlist.map((v) => `<option value="${esc(v)}" ${S.tlVer === v ? 'selected' : ''}>${esc(verLabel(v))} · ${vers[v]}</option>`),
+    ...('' in vers ? [`<option value="" ${S.tlVer === '' ? 'selected' : ''}>${tx("Older backups (all worlds)")} · ${vers['']}</option>`] : [])];
+  const wmap = {};
+  const inVer = (v) => S.tlVer === 'all' || v === S.tlVer;
+  (d.worlds || []).forEach((w) => { if (inVer(w.version)) wmap[wkey(w).toLowerCase()] = { key: wkey(w), folder: w.folder, name: w.name, n: 0, here: true }; });
+  all.forEach((it) => {
+    if (!it.world || !inVer(it.version)) return;
+    const k = wkey(it).toLowerCase();
+    if (!wmap[k]) wmap[k] = { key: wkey(it), folder: it.world, name: it.worldName || it.world, n: 0, machine: it.machine };
+    wmap[k].n++;
+  });
+  const wlist = Object.values(wmap).sort((a, b) => a.name.localeCompare(b.name));
+  if (S.tlWorld !== 'all' && !wlist.some((w) => sameKey(w.key, S.tlWorld))) S.tlWorld = 'all';
+  const dupName = {}, dupFolder = {};
+  wlist.forEach((w) => { dupName[w.name.toLowerCase()] = (dupName[w.name.toLowerCase()] || 0) + 1; dupFolder[w.folder.toLowerCase()] = (dupFolder[w.folder.toLowerCase()] || 0) + 1; });
+  const wlabel = (w) => {
+    if (dupFolder[w.folder.toLowerCase()] > 1) return `${w.name} (${w.here ? tx("on this PC") : w.machine || tx("another PC")})`; // aynı klasör adlı başka bir dünya
+    if (dupName[w.name.toLowerCase()] > 1 && w.folder !== w.name) return `${w.name} (${w.folder})`;
+    return w.name;
+  };
+  const wopts = [`<option value="all">${tx("All worlds")}</option>`,
+    ...wlist.map((w) => `<option value="${esc(w.key)}" ${sameKey(S.tlWorld, w.key) ? 'selected' : ''}>${esc(wlabel(w))} · ${w.n}</option>`)];
+  return `<div class="tl-filter"><label>${tx("Version")}</label><select class="sel" data-act-change="tlVer">${vopts.join('')}</select>
+    ${S.tlVer === '' ? '' : `<label>${tx("World")}</label><select class="sel" data-act-change="tlWorld">${wopts.join('')}</select>`}</div>`;
+}
+const slotMatch = (it) => (S.tlVer === 'all' || (S.tlVer === '' ? !it.world : it.version === S.tlVer)) && (S.tlWorld === 'all' || sameKey(wkey(it), S.tlWorld));
+
+// Kovanın okunur adı: "Benim Dunyam (v1.21.4)".
+function bucketLabel(g, d, bucket) {
+  if (!bucket) return isSlots(g) ? tx("the older backups") : `<b>${esc(g.name)}</b>`;
+  const i = bucket.indexOf('/');
+  const ver = bucket.slice(0, i), folder = bucket.slice(i + 1);
+  let name = folder;
+  (d.worlds || []).forEach((w) => { if (sameKey(w.folder, folder)) name = w.name; });
+  [...(d.backups || []), ...((S.cloud && S.cloud.backups) || [])].forEach((b) => { if (sameKey(b.world, folder) && b.worldName) name = b.worldName; });
+  return `<b>${esc(name)}</b> (${esc(verLabel(ver))})`;
+}
+
+// 0.9.6: sabitli yedekler sınıra yaklaşınca / dolunca uyarı.
+function limitBarHTML(g, d) {
+  const L = d.limits;
+  if (!L || L.pinsOutside) return '';
+  const slot = isSlots(g);
+  const rel = (L.buckets || []).filter((b) => b.warn && (!slot ? b.bucket === ''
+    : (S.tlVer === 'all' || (S.tlVer === '' ? b.bucket === '' : b.bucket.startsWith(S.tlVer.toLowerCase() + '/'))) && (S.tlWorld === 'all' || b.bucket.endsWith('/' + wfolder(S.tlWorld).toLowerCase()))));
+  return rel.map((b) => {
+    const label = bucketLabel(g, d, b.bucket);
+    const text = b.full ? tx("All {0} backups of {1} are pinned, so no new backup is taken. Unpin one, raise the limit or let pinned backups not count (in the Backup panel).", L.limit, label)
+      : tx("{0} of {1} backups of {2} are pinned. When all are pinned, no new backup is taken.", b.pinned, L.limit, label);
+    return `<div class="limitbar ${b.full ? 'full' : ''}"><b>${b.full ? tx("Limit reached") : tx("Limit almost reached")}</b><span>${text}</span>
+      <small>${tx("Keep a copy of the important ones on your PC too: press {0} Export on a backup to save it to a folder of your choice.", I.exp)}</small></div>`;
+  }).join('');
+}
+
 function timelineHTML(g, d) {
   const all = timelineItems(d);
   const f = S.tl;
-  const list = all.filter((it) => f === 'all' || (f === 'pc' && it.local) || (f === 'drive' && it.cloud));
+  const slot = isSlots(g);
+  const list = all.filter((it) => (f === 'all' || (f === 'pc' && it.local) || (f === 'drive' && it.cloud)) && (!slot || slotMatch(it)));
   const chips = [['all', tx("All")], ['pc', tx("This PC")], ['drive', 'Drive']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="tlFilter" data-k="${k}">${l}</button>`).join('');
   let cloudNote = '';
   if (!S.google.signedIn) cloudNote = `<p class="note">${tx("Connect your Google account and your saves are also uploaded to your Drive; they come back even if you delete the game or change PCs.")} <a class="link" href="#/settings">${tx("Connect with Google")}</a></p>`;
@@ -526,7 +603,8 @@ function timelineHTML(g, d) {
   const undo = lastLocal && lastLocal.reason === 'geri-yukleme-oncesi' && Date.now() - new Date(lastLocal.created) < 86400000
     ? `<div class="tl-undo"><span>${tx("You restored a save {0}. Changed your mind?", esc(fmtAgo(lastLocal.created)))}</span>
         <button class="btn outline small" data-act="restore" data-src="local" data-ref="${esc(lastLocal.name)}" data-date="${esc(lastLocal.created)}" data-id="${g.id}">${tx("Undo restore")}</button></div>` : '';
-  if (!all.length) return `<div class="chips tl-chips">${chips}</div>${cloudNote}<p>${tx("No backups yet. Your save is backed up automatically when you close the game.")}</p>`;
+  const filters = slot ? slotFilterHTML(d, all) : '';
+  if (!all.length) return `${filters}<div class="chips tl-chips">${chips}</div>${cloudNote}<p>${tx("No backups yet. Your save is backed up automatically when you close the game.")}</p>`;
   let html = '', lastDay = '';
   const cover = has(g, 'header') ? img(g, 'header') : has(g, 'cover') ? img(g, 'cover') : '';
   list.forEach((it) => {
@@ -537,24 +615,35 @@ function timelineHTML(g, d) {
       : `<div class="tl-shot none">${cover ? `<img src="${cover}" alt="" loading="lazy">` : I.cloud}</div>`;
     const where = [it.local ? `<span class="pill">${tx("This PC")}</span>` : '', it.cloud ? `<span class="pill cyan">Drive</span>` : '', it.cloudNewest ? `<span class="pill ok">${tx("Newest on Drive")}</span>` : ''].join('');
     const reason = it.reason ? `<span class="pill ${it.reason === 'geri-yukleme-oncesi' ? 'user' : ''}">${esc(REASON[it.reason] || it.reason)}</span>` : '';
+    const ver = slot ? (it.world ? `<span class="pill cyan">${esc(verLabel(it.version))}</span>` : `<span class="pill">${tx("All worlds")}</span>`) : '';
+    const pinTag = it.pinned ? `<span class="pill user pin">${I.pin}${tx("Pinned")}</span>` : '';
+    const wname = slot && it.world ? `<span class="tl-world" title="${esc(it.world)}">${esc(it.worldName || it.world)}</span>` : '';
     const facts = [it.play ? tx("played {0}", esc(fmtPlay(it.play))) : '', it.files ? txn(it.files, "{0} file", "{0} files") : '', it.size ? fmtSize(it.size) : '', it.machine ? esc(it.machine) : ''].filter(Boolean).join(' · ');
     const src = it.local ? 'local' : 'cloud';
     const ref = it.local ? it.local.name : it.cloud.id;
-    html += `<div class="tl-item">${thumb}
-      <div class="tl-main"><div class="t"><b>${hhmm(it.at)}</b> <span class="dim">${esc(fmtAgo(it.at))}</span></div>
-        <div class="s">${facts}</div><div class="tl-tags">${reason}${where}</div></div>
-      <button class="btn outline small" data-act="restore" data-src="${src}" data-ref="${esc(ref)}" data-date="${esc(it.at)}" data-id="${g.id}" title="${tx("Go back to this save")}">${I.down}${tx("Restore")}</button></div>`;
+    const fname = it.local ? it.local.name : it.cloud.name;
+    html += `<div class="tl-item ${it.pinned ? 'pinned' : ''}">${thumb}
+      <div class="tl-main"><div class="t"><b>${hhmm(it.at)}</b>${wname} <span class="dim">${esc(fmtAgo(it.at))}</span></div>
+        <div class="s">${facts}</div><div class="tl-tags">${pinTag}${ver}${reason}${where}</div></div>
+      <div class="tl-acts">
+        <button class="iconbtn sm pinbtn ${it.pinned ? 'on' : ''}" data-act="pin" data-id="${g.id}" data-name="${esc(fname)}" data-cloud="${esc(it.cloud ? it.cloud.id : '')}" data-ver="${esc(it.version)}" data-world="${esc(it.world)}" data-pin="${it.pinned ? '0' : '1'}"
+          title="${it.pinned ? tx("Unpin") : tx("Pin: never deleted automatically")}">${I.pin}</button>
+        <button class="iconbtn sm" data-act="exportBackup" data-id="${g.id}" data-src="${src}" data-ref="${esc(ref)}" title="${tx("Export: save a copy to a folder on your PC")}">${I.exp}</button>
+        <button class="btn outline small" data-act="restore" data-src="${src}" data-ref="${esc(ref)}" data-date="${esc(it.at)}" data-world="${esc(it.worldName || '')}" data-ver="${esc(it.world ? verLabel(it.version) : '')}" data-id="${g.id}" title="${tx("Go back to this save")}">${I.down}${tx("Restore")}</button></div></div>`;
   });
   if (!list.length) html = `<p class="dim">${tx("Nothing here with this filter.")}</p>`;
-  return `<div class="chips tl-chips">${chips}</div>${undo}${cloudNote}<div class="tl">${html}</div>`;
+  return `${filters}<div class="chips tl-chips">${chips}</div>${limitBarHTML(g, d)}${undo}${cloudNote}<div class="tl">${html}</div>`;
 }
 
 // ---------------------------------------------------------------- save çakışması (0.9.1)
 function conflictHTML(g) {
   const c = g.conflict;
   if (!c) return '';
+  const what = c.world
+    ? tx("Drive has a newer save of the world <b>{3}</b> ({4}) from <b>{0}</b> ({1}) that this PC hasn't downloaded. This PC's save of it is from {2}. Which one should continue?", esc(c.machine), esc(fmtDate(c.created)), esc(valid(c.localAt) ? fmtDate(c.localAt) : tx("now")), esc(c.worldName || c.world), esc(verLabel(c.version)))
+    : tx("Drive has a newer save from <b>{0}</b> ({1}) that this PC hasn't downloaded. This PC's save is from {2}. Which one should continue?", esc(c.machine), esc(fmtDate(c.created)), esc(valid(c.localAt) ? fmtDate(c.localAt) : tx("now")));
   return `<div class="conflictbar"><div class="cb-t"><b>${tx("Two different saves")}</b>
-      ${tx("Drive has a newer save from <b>{0}</b> ({1}) that this PC hasn't downloaded. This PC's save is from {2}. Which one should continue?", esc(c.machine), esc(fmtDate(c.created)), esc(valid(c.localAt) ? fmtDate(c.localAt) : tx("now")))}
+      ${what}
       <small>${tx("Nothing has been overwritten. The other save isn't deleted either: it stays in the save timeline.")}</small></div>
     <div class="cb-b"><button class="btn small cyan" data-act="conflict" data-keep="drive" data-id="${g.id}" ${isRunning(g.id) ? 'disabled' : ''}>${I.down}${tx("Continue with Drive's")}</button>
       <button class="btn small outline" data-act="conflict" data-keep="pc" data-id="${g.id}">${I.up}${tx("Keep this PC's")}</button></div></div>`;
@@ -634,6 +723,9 @@ function savesTab(g) {
   }).join('') : `<p>${tx("I couldn't recognize this game's save location. Just point to the folder with the save files and SaveHarbor will back it up.")}<br><span class="dim">${tx("Tip: most games save under <b>Documents\\My Games</b>, <b>Saved Games</b> or <b>%AppData%</b>.")}</span></p>`;
   const anyIgnored = (g.ignoredRules || []).length > 0;
   const local = d.local || {};
+  const slot = isSlots(g);
+  // "Bu dünyayı yedekle" sadece bu bilgisayardaki bir dünya seçiliyken
+  const selWorld = slot && S.tlWorld !== 'all' && (d.worlds || []).some((w) => sameKey(wkey(w), S.tlWorld)) ? wfolder(S.tlWorld) : '';
   return `<div class="cols3">
     <div>
       <div class="panel tl-panel"><h3>${tx("Save timeline")} <span class="r">
@@ -650,13 +742,31 @@ function savesTab(g) {
         <div class="list">${rulesHTML}</div>
         ${g.manifestName ? `<p class="note">${tx("Save locations came from the community database (<b>{0}</b>).", esc(g.manifestName))}</p>` : ''}
       </div>
-      <div class="panel"><h3>${tx("Backup")} <span class="r"><button class="btn small" data-act="backup" data-id="${g.id}" ${ruleCount(g) ? '' : 'disabled'}>${I.up}${tx("Back up now")}</button></span></h3>
+      <div class="panel"><h3>${tx("Backup")} <span class="r"><button class="btn small" data-act="backup" data-id="${g.id}" data-world="${esc(selWorld)}" ${ruleCount(g) ? '' : 'disabled'}>${I.up}${selWorld ? tx("Back up this world") : tx("Back up now")}</button></span></h3>
         <label class="toggle"><input type="checkbox" data-act-change="autoBackup" data-id="${g.id}" ${g.autoBackup ? 'checked' : ''}><span class="sw"></span>
           <span class="lbl">${tx("Back up this game automatically")}<small>${S.settings.liveBackup ? tx("The moment the game saves, and when it closes.") : tx("When the game closes.")} ${tx("No backup is made if the save hasn't changed.")}</small></span></label>
         ${d.watch && d.watch.active ? `<p class="note live"><span class="dot"></span>${tx("Game running:")} ${d.watch.dirs ? txn(d.watch.dirs, "{0} save folder is being watched; your next save will be caught.", "{0} save folders are being watched; your next save will be caught.") : tx("no save folder yet; it will be watched once the game first saves.")}</p>` : ''}
         <p class="note" style="margin-top:14px">${tx("On this PC now:")} <b>${txn(local.files || 0, "{0} file", "{0} files")} · ${fmtSize(local.size || 0)}</b>${valid(local.newest) ? ` · ${tx("last changed")} <b>${esc(fmtAgo(local.newest))}</b>` : ''}</p>
+        ${slot ? `<p class="note">${(d.worlds || []).length ? txn(d.worlds.length, "Each world is backed up separately, in a folder for the game version it was last played in: {0} world on this PC.", "Each world is backed up separately, in a folder for the game version it was last played in: {0} worlds on this PC.") : tx("Each world is backed up separately, in a folder for the game version it was last played in.")} ${selWorld ? '' : tx("Pick a world in the timeline to back up just that one.")}</p>` : ''}
+        ${limitsHTML(g, d)}
       </div>
     </div></div>`;
+}
+
+// 0.9.6: oyunun yedek sınırı ve sabitleme kuralı.
+function limitsHTML(g, d) {
+  const L = d.limits;
+  if (!L) return '';
+  return `<div class="limits">
+      <div class="field-row"><label>${tx("Backups to keep")}</label><input class="field num" type="number" min="1" max="500" id="gKeep" value="${L.custom || ''}" placeholder="${L.default}">
+        <button class="btn outline small" data-act="saveKeep" data-id="${g.id}">${tx("Save")}</button>
+        ${L.custom ? `<button class="btn ghost small" data-act="resetKeep" data-id="${g.id}">${tx("Default")}</button>` : ''}</div>
+      <p class="note">${L.slots ? tx("For each world, separately in every game version (default {0}).", L.default) : tx("For this game (default {0}, set in Settings).", L.default)} ${tx("When the limit is reached, the oldest backup that isn't pinned is deleted, on this PC and on Drive.")}</p>
+      <label class="toggle"><input type="checkbox" data-act-change="pinsCount" data-id="${g.id}" ${L.pinsOutside ? '' : 'checked'}><span class="sw"></span>
+        <span class="lbl">${tx("Pinned backups count toward the limit")}<small>${L.pinsOutside
+          ? tx("Off: pin as many backups as you like; the limit only counts the ones that aren't pinned. Pinned backups pile up on Drive, so keep an eye on its space.")
+          : tx("On: you're warned when pinned backups get within {0} of the limit, and once all are pinned no new backup is taken.", L.warnMargin)}</small></span></label>
+    </div>`;
 }
 
 function modsTab(g) {
@@ -818,7 +928,8 @@ function renderSettings() {
         ${tg('liveBackup', s.liveBackup, tx("Also back up the moment the game saves"), tx("While a game runs, only its save folders are watched with Windows file notifications; nothing is scanned and no CPU is used unless the game writes. A save is caught ~15 s after it happens, uploaded at most every 3 minutes, and replaces the previous one from the same session."))}
         ${tg('noShots', !s.noShots, tx("Keep a screenshot with each backup"), tx("For the save timeline: a small picture of the game, taken only while the game's window is in front. Stays on this PC; it isn't uploaded to Drive."), true)}
         <p class="note" style="margin:-4px 0 14px">${tx("Nothing is downloaded from Drive automatically: you download with the <b>Save</b> button on the game page.")}</p>
-        <div class="field-row"><label>${tx("Backups to keep")}</label><input class="field num" type="number" min="1" max="100" id="keepBackups" value="${s.keepBackups}"><span class="dim">${tx("per game (Drive and PC)")}</span></div>
+        <div class="field-row"><label>${tx("Backups to keep")}</label><input class="field num" type="number" min="1" max="500" id="keepBackups" value="${s.keepBackups}"><span class="dim">${tx("per game (Drive and PC)")}</span></div>
+        <p class="note" style="margin:-4px 0 14px">${tx("The default for every game. Minecraft keeps 20 per world in each version. Each game can have its own limit, and pinned backups are never deleted: see the game's Saves tab.")}</p>
         <div class="field-row"><label>${tx("Backup limit")}</label><input class="field num" type="number" min="10" max="50000" id="maxBackupMB" value="${s.maxBackupMB}"><span class="dim">${tx("MB — save folders larger than this aren't backed up")}</span></div>
         <button class="btn small" data-act="saveNumbers">${tx("Save changes")}</button>
       </div>
@@ -988,6 +1099,7 @@ async function cloudSave(id) {
   const c = await loadCompare(id, true);
   delete S.busy[id]; route();
   if (!c) { toast((S.cmp[id] && S.cmp[id].error) || tx("Couldn't reach Drive."), 'error'); return; }
+  if (c.slots) { worldPicker(id, c); return; }
   if (!c.hasRules) {
     const go = await modal(tx("Save location unknown"), `<p>${tx("I don't know where <b>{0}</b> keeps its saves yet, so I wouldn't know where to put a save downloaded from Drive. Just show me the save folder on the Saves tab.", esc(g.name))}</p>`,
       [{ label: tx("OK"), cls: 'outline', value: false }, { label: tx("Go to Saves"), value: true }]);
@@ -1019,6 +1131,81 @@ async function cloudSave(id) {
   delete S.busy[id];
   S.cloud = null;
   await loadCompare(id, true);
+  route();
+  if (ok && choice === 'play') play(id);
+}
+
+// 0.9.6 (Minecraft): Drive'dan indirirken önce sürüm, sonra dünya, sonra yedek seçilir.
+async function worldPicker(id, c) {
+  const g = byId(id);
+  const worlds = c.worlds || [];
+  if (!worlds.length) {
+    modal(tx("No save on Drive"), `<p>${tx("There's no world of <b>{0}</b> on Drive yet. When you play, each world is uploaded by itself as the game saves and when it closes.", esc(g.name))}</p>`, [{ label: tx("OK"), value: true }]);
+    return;
+  }
+  S.busy[id] = tx("Checking Drive…"); route();
+  let all = [];
+  try { const cl = await api(`/api/games/${id}/cloud`); all = (cl.backups || []).filter((b) => b.world); }
+  catch (e) { toast(e.message, 'error'); }
+  delete S.busy[id]; route();
+  if (!all.length) return;
+  const pick = worlds.find((w) => w.state === 'cloudNewer') || worlds[0];
+  const st = { ver: pick.version, world: wkey(pick), ref: '' };
+  const versions = [...new Set(worlds.map((w) => w.version))].sort(verCmp);
+  const STATE = {
+    same: ['ok', tx("This PC already has exactly this save of the world.")],
+    cloudNewer: ['ok', tx("Drive's save of this world is newer than the one on this PC.")],
+    localNewer: ['warn', tx("<b>Careful:</b> the world on this PC is newer than this backup. If you download, you'll go back to older progress.")],
+    noLocal: ['ok', tx("This world isn't on this PC yet; it'll be added to your worlds.")],
+    otherVersion: ['warn', ''],
+    otherWorld: ['ok', tx("This PC has a different world in a folder with the same name. Downloading adds this one next to it as a new world; yours isn't touched.")],
+  };
+  const draw = () => {
+    const ws = worlds.filter((w) => w.version === st.ver);
+    if (!ws.some((w) => sameKey(wkey(w), st.world))) st.world = wkey(ws[0]);
+    const W = ws.find((w) => sameKey(wkey(w), st.world));
+    const list = all.filter((b) => b.version === st.ver && sameKey(wkey(b), st.world));
+    if (!list.some((b) => b.id === st.ref)) st.ref = list.length ? list[0].id : '';
+    const B = list.find((b) => b.id === st.ref) || W.latest;
+    let [cls, msg] = STATE[W.state] || ['ok', ''];
+    if (list.length && B.id !== list[0].id && W.state !== 'otherVersion') { // seçilen, dünyanın en yeni yedeği değil
+      cls = 'warn';
+      msg = tx("This is an older backup of the world: downloading it takes the world back to {0}.", esc(fmtDate(B.created)));
+    }
+    const wlabel = (w) => {
+      if (ws.filter((x) => sameKey(x.world, w.world)).length > 1) return `${w.worldName} (${w.latest && w.latest.machine ? w.latest.machine : tx("another PC")})`;
+      if (ws.filter((x) => sameKey(x.worldName, w.worldName)).length > 1 && w.world !== w.worldName) return `${w.worldName} (${w.world})`;
+      return w.worldName;
+    };
+    const row = (k, v, win) => `<div class="scmp-row ${win ? 'win' : ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+    const local = W.localVersion
+      ? `${esc(W.localName || W.worldName)} · ${esc(verLabel(W.localVersion))} <small>${tx("last played")} ${esc(fmtAgo(W.localNewest))}</small>`
+      : `<span class="dim">${tx("Not on this PC")}</span>`;
+    $('#wpBody').innerHTML = `
+      <div class="wp-sel">
+        <label>${tx("Version")}<select class="sel" id="wpVer">${versions.map((v) => `<option value="${esc(v)}" ${v === st.ver ? 'selected' : ''}>${esc(verLabel(v))}</option>`).join('')}</select></label>
+        <label>${tx("World")}<select class="sel" id="wpWorld">${ws.map((w) => `<option value="${esc(wkey(w))}" ${sameKey(wkey(w), st.world) ? 'selected' : ''}>${esc(wlabel(w))}${w.state === 'cloudNewer' ? ' · ' + tx("New") : ''}</option>`).join('')}</select></label>
+        <label>${tx("Which backup")}<select class="sel" id="wpRef">${list.map((b, i) => `<option value="${esc(b.id)}" ${b.id === st.ref ? 'selected' : ''}>${esc(fmtDate(b.created))}${i === 0 ? ' · ' + tx("newest") : ''}${b.pinned ? ' · ' + tx("pinned") : ''}</option>`).join('')}</select></label>
+      </div>
+      <div class="scmp">${row('Google Drive', `${esc(fmtDate(B.created))} <small>${esc(fmtAgo(B.created))}${B.machine ? ' · ' + esc(B.machine) : ''} · ${fmtSize(B.size)}</small>`, W.state !== 'localNewer')}${row(tx("This PC"), local, W.state === 'localNewer')}</div>
+      <p class="scmp-msg ${cls}">${W.state === 'otherVersion' ? tx("On this PC this world was last played in <b>{0}</b>. This backup is from <b>{1}</b>; open it with the same version (or newer) of Minecraft.", esc(verLabel(W.localVersion)), esc(verLabel(W.version))) : msg}</p>
+      ${W.state === 'otherWorld' || W.state === 'noLocal' ? '' : `<p class="note">${tx("Only this world is replaced; your other worlds aren't touched. Its current state is backed up first, so you can undo from the Saves tab.")}</p>`}`;
+    $('#wpVer').onchange = (e) => { st.ver = e.target.value; st.world = ''; st.ref = ''; draw(); };
+    $('#wpWorld').onchange = (e) => { st.world = e.target.value; st.ref = ''; draw(); };
+    $('#wpRef').onchange = (e) => { st.ref = e.target.value; draw(); };
+  };
+  const wait = modal(tx("Download a world from Drive"), `<div id="wpBody"></div>`,
+    [{ label: tx("Cancel"), cls: 'outline', value: null }, { label: tx("All backups"), cls: 'ghost', value: 'list' }, { label: tx("Download"), cls: 'outline', value: 'dl' }, { label: tx("Download and play"), value: 'play' }], true);
+  draw();
+  const choice = await wait;
+  if (choice === 'list') { S.tlVer = st.ver; S.tlWorld = st.world; location.hash = `#/game/${id}/saves`; return; }
+  if (!choice || !st.ref) return;
+  S.busy[id] = tx("Downloading from Drive…"); route();
+  const ok = await act(() => api(`/api/games/${id}/restore`, { source: 'cloud', ref: st.ref }));
+  delete S.busy[id];
+  S.cloud = null;
+  await loadCompare(id, true);
+  if (S.detailId === id) await loadDetail();
   route();
   if (ok && choice === 'play') play(id);
 }
@@ -1107,7 +1294,35 @@ const ACT = {
       if (location.hash.startsWith('#/game/')) location.hash = '#/library'; else route();
     }
   },
-  backup: (d) => act(() => api(`/api/games/${d.id}/backup`, {})),
+  backup: async (d) => { await act(() => api(`/api/games/${d.id}/backup`, { world: d.world || '' })); if (S.detailId === d.id) { await loadDetail(); renderDetail(); } },
+  // 0.9.6: sabitleme, dışa aktarma, oyunun yedek sınırı
+  pin: async (d) => {
+    const r = await act(() => api(`/api/games/${d.id}/pin`, { name: d.name, cloudId: d.cloud, version: d.ver, world: d.world, pin: d.pin === '1' }));
+    if (!r) return;
+    [...((S.detail && S.detail.backups) || []), ...((S.cloud && S.cloud.backups) || [])].forEach((b) => { if (b.name === d.name) b.pinned = r.pinned; });
+    if (r.driveErr) toast(r.driveErr, 'error');
+    else if (r.pinned && r.full) toast(tx("All {0} backups here are pinned now. No new backup is taken until you unpin one or raise the limit.", r.limit), 'error');
+    else if (r.pinned && r.warn) toast(tx("{0} of {1} backups here are pinned. Keep a copy of the important ones on your PC too (Export).", r.count, r.limit), 'info');
+    else toast(r.pinned ? tx("Pinned. This backup won't be deleted automatically.") : tx("Unpinned."), 'success');
+    if (S.detailId === d.id) { await loadDetail(); renderDetail(); }
+  },
+  exportBackup: async (d) => {
+    const r = await act(() => api(`/api/games/${d.id}/export`, { source: d.src, ref: d.ref }));
+    if (r && r.path) toast(tx("Saved: {0}", r.path), 'success');
+  },
+  saveKeep: async (d) => {
+    const L = (S.detail && S.detail.limits) || {};
+    const n = Math.round(+$('#gKeep').value || 0);
+    if (n < 0 || n > 500) { toast(tx("Enter a number between 1 and 500."), 'error'); return; }
+    const next = n || L.default;
+    if (next < L.limit && !(await confirmBox(tx("Lower the limit?"), `<p>${tx("Backups beyond the new limit of {0} are deleted now, oldest first, on this PC and on Drive. Pinned backups stay.", next)}</p>`, tx("Lower the limit"), 'danger'))) return;
+    if (await act(() => api(`/api/games/${d.id}/update`, { keepBackups: n }), tx("Saved."))) { await loadDetail(); renderDetail(); }
+  },
+  resetKeep: async (d) => {
+    const L = (S.detail && S.detail.limits) || {};
+    if (L.default < L.limit && !(await confirmBox(tx("Lower the limit?"), `<p>${tx("Backups beyond the new limit of {0} are deleted now, oldest first, on this PC and on Drive. Pinned backups stay.", L.default)}</p>`, tx("Lower the limit"), 'danger'))) return;
+    if (await act(() => api(`/api/games/${d.id}/update`, { keepBackups: 0 }), tx("Saved."))) { await loadDetail(); renderDetail(); }
+  },
   openDir: (d) => act(() => api(`/api/games/${d.id}/open`, { what: 'install' })),
   openBackups: (d) => act(() => api(`/api/games/${d.id}/open`, { what: 'backups' })),
   openPath: (d) => act(() => api(`/api/games/${d.id}/open`, { what: 'path', path: d.path })),
@@ -1125,7 +1340,8 @@ const ACT = {
   restore: async (d) => {
     const g = byId(d.id);
     if (isRunning(d.id)) { toast(tx("Close the game first."), 'error'); return; }
-    const msg = d.src === 'cloud' ? tx("The Google Drive backup from <b>{1}</b> will be restored for <b>{0}</b>.", esc(g.name), esc(fmtDate(d.date))) : tx("The backup on this PC from <b>{1}</b> will be restored for <b>{0}</b>.", esc(g.name), esc(fmtDate(d.date)));
+    let msg = d.src === 'cloud' ? tx("The Google Drive backup from <b>{1}</b> will be restored for <b>{0}</b>.", esc(g.name), esc(fmtDate(d.date))) : tx("The backup on this PC from <b>{1}</b> will be restored for <b>{0}</b>.", esc(g.name), esc(fmtDate(d.date)));
+    if (d.world) msg += ' ' + tx("Only the world <b>{0}</b> ({1}) is replaced; your other worlds aren't touched.", esc(d.world), esc(d.ver));
     if (!(await confirmBox(tx("Restore this save?"), `<p>${msg}</p><p class="note">${tx("Your current save is backed up separately first, for safety.")}</p>`, tx("Restore"), 'cyan'))) return;
     S.busy[d.id] = tx("Restoring…"); route();
     await act(() => api(`/api/games/${d.id}/restore`, { source: d.src, ref: d.ref }));
@@ -1178,6 +1394,15 @@ const ACT = {
 
 const CHANGE = {
   autoBackup: (d, el) => act(() => api(`/api/games/${d.id}/update`, { autoBackup: el.checked })),
+  tlVer: (d, el) => { S.tlVer = el.value; S.tlWorld = 'all'; renderDetail(); },
+  tlWorld: (d, el) => { S.tlWorld = el.value; renderDetail(); },
+  pinsCount: async (d, el) => {
+    const on = el.checked;
+    const L = (S.detail && S.detail.limits) || {};
+    const over = on && (L.buckets || []).some((b) => b.pinned >= L.limit);
+    if (over && !(await confirmBox(tx("Count pinned backups?"), `<p>${tx("Somewhere you already have {0} or more pinned backups. Backups that aren't pinned there are deleted now, and no new backup is taken until you unpin some or raise the limit.", L.limit)}</p>`, tx("Count them"), 'danger'))) { el.checked = false; return; }
+    if (await act(() => api(`/api/games/${d.id}/update`, { pinsOutside: !on }))) { await loadDetail(); renderDetail(); } else el.checked = !on;
+  },
   cloudRestore: async (d, el) => {
     const g = byId(d.id);
     if (g) g.cloudRestore = el.checked;

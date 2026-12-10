@@ -105,6 +105,8 @@ func (a *App) handler() http.Handler {
 	api("POST /api/games/{id}/remove", a.hRemove)
 	api("GET /api/removed", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.removedGames()) })
 	api("POST /api/games/{id}/conflict", a.hConflict)
+	api("POST /api/games/{id}/pin", a.hPin)       // 0.9.6
+	api("POST /api/games/{id}/export", a.hExport) // 0.9.6
 	api("POST /api/removed/restore", a.hRemovedRestore)
 	api("GET /api/games/{id}/mods", a.hMods)
 	api("POST /api/games/{id}/mods/folder", a.hModFolder)
@@ -383,7 +385,7 @@ func (a *App) hGame(w http.ResponseWriter, r *http.Request) {
 	var localCount int
 	var localSize int64
 	var localNewest time.Time
-	if items, err := a.collect(g); err == nil {
+	if items, err := a.collectAll(g); err == nil {
 		defer core.Cleanup(items)
 		localCount = len(items)
 		for _, it := range items {
@@ -394,7 +396,22 @@ func (a *App) hGame(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	watchDirs, watching := a.watchedDirs(id)
+	// 0.9.6: Minecraft'ın bu bilgisayardaki dünyaları (zaman çizelgesindeki sürüm/dünya seçimi için)
+	type worldView struct {
+		Folder  string    `json:"folder"`
+		Name    string    `json:"name"`
+		Version string    `json:"version"`
+		Seed    string    `json:"seed,omitempty"`
+		Mod     time.Time `json:"mod"`
+	}
+	worlds := []worldView{}
+	if slotGame(g) {
+		for _, x := range a.mcWorlds(g) {
+			worlds = append(worlds, worldView{x.Folder, x.Name, core.VersionFolder(x.Version), x.Seed, x.Mod})
+		}
+	}
 	writeJSON(w, map[string]any{
+		"limits": a.limitInfo(g), "worlds": worlds,
 		"game": g, "rules": rules, "backups": a.localBackups(id),
 		"local": map[string]any{"files": localCount, "size": localSize, "newest": localNewest},
 		"watch": map[string]any{"active": watching, "dirs": watchDirs},
@@ -418,8 +435,16 @@ func (a *App) hLaunch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) hBackup(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		World string `json:"world"` // 0.9.6 (Minecraft): sadece bu dünya
+	}
+	readBody(r, &b)
 	id := r.PathValue("id")
-	if err := a.backupGame(id, "manual"); err != nil {
+	if b.World != "" && !validName(b.World) {
+		writeErr(w, i18n.E("invalid world"))
+		return
+	}
+	if err := a.backupGameOnly(id, "manual", b.World); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -491,6 +516,7 @@ func (a *App) hUpdate(w http.ResponseWriter, r *http.Request) {
 	var b map[string]json.RawMessage
 	readBody(r, &b)
 	id := r.PathValue("id")
+	limitChanged := false
 	a.update(id, func(g *Game) {
 		for k, raw := range b {
 			switch k {
@@ -509,10 +535,25 @@ func (a *App) hUpdate(w http.ResponseWriter, r *http.Request) {
 				_ = json.Unmarshal(raw, &g.AutoBackup)
 			case "cloudRestore":
 				_ = json.Unmarshal(raw, &g.CloudRestore)
+			case "keepBackups": // 0.9.6: 0 = varsayılan
+				var n int
+				if json.Unmarshal(raw, &n) == nil && n >= 0 && n <= 500 {
+					limitChanged = limitChanged || g.KeepBackups != n
+					g.KeepBackups = n
+				}
+			case "pinsOutside":
+				var on bool
+				if json.Unmarshal(raw, &on) == nil {
+					limitChanged = limitChanged || g.PinsOutside != on
+					g.PinsOutside = on
+				}
 			}
 		}
 	})
 	a.save()
+	if limitChanged { // sınır küçüldüyse fazlası şimdi temizlenir (sabitliler kalır)
+		go a.applyLimit(id)
+	}
 	writeJSON(w, ok())
 }
 
@@ -912,7 +953,7 @@ func (a *App) hSettings(w http.ResponseWriter, r *http.Request) {
 		switch k {
 		case "keepBackups":
 			var n int
-			if json.Unmarshal(raw, &n) == nil && n >= 1 && n <= 100 {
+			if json.Unmarshal(raw, &n) == nil && n >= 1 && n <= 500 {
 				s.KeepBackups = n
 			}
 		case "maxBackupMB":

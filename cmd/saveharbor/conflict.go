@@ -30,6 +30,12 @@ var errConflict = i18n.E("Drive has a newer save from another PC")
 // findConflict Drive klasöründeki en yeni yedek başka bir bilgisayardan gelmiş ve bu bilgisayarın
 // eşitlendiği andan daha yeniyse onu döndürür.
 func (a *App) findConflict(ctx context.Context, folder string, g *Game, host string) (*CloudConflict, error) {
+	return a.findConflictIn(ctx, folder, core.SyncState{Host: host, LocalHash: g.LastBackupHash, BaseHash: g.CloudBaseHash,
+		BaseAt: g.CloudBaseAt, LastUploadAt: g.LastUploadAt}, g.LastBackupAt)
+}
+
+// findConflictIn findConflict'in herhangi bir Drive klasörü için olanı (0.9.6: Minecraft'ta her dünya klasörü).
+func (a *App) findConflictIn(ctx context.Context, folder string, st core.SyncState, localAt time.Time) (*CloudConflict, error) {
 	files, err := a.drive.List(ctx, folder)
 	if err != nil {
 		return nil, err
@@ -50,12 +56,11 @@ func (a *App) findConflict(ctx context.Context, folder string, g *Game, host str
 		return nil, nil
 	}
 	machine, hash := latest.AppProperties["shMachine"], latest.AppProperties["shHash"]
-	if !core.CloudConflict(core.CloudState{Machine: machine, Hash: hash, Created: latestAt},
-		core.SyncState{Host: host, LocalHash: g.LastBackupHash, BaseHash: g.CloudBaseHash, BaseAt: g.CloudBaseAt, LastUploadAt: g.LastUploadAt}) {
+	if !core.CloudConflict(core.CloudState{Machine: machine, Hash: hash, Created: latestAt}, st) {
 		return nil, nil
 	}
 	return &CloudConflict{ID: latest.ID, Name: latest.Name, Created: latestAt, Machine: machine,
-		Size: latest.Size(), Hash: hash, LocalAt: g.LastBackupAt}, nil
+		Size: latest.Size(), Hash: hash, LocalAt: localAt}, nil
 }
 
 // setConflict çakışmayı oyuna yazar ve (bu çakışma için bir kez) haber verir.
@@ -76,7 +81,10 @@ func (a *App) setConflict(id string, c *CloudConflict) {
 		}
 	})
 	a.save()
-	if notify {
+	if notify && c.World != "" {
+		a.emit("error", id, i18n.Tf("%s: Drive has a newer save of the world \"%s\" (%s) from another PC (%s, %s). Nothing was overwritten. Open the game's page to choose which save to keep.",
+			name, c.WorldName, c.Version, c.Machine, c.Created.Local().Format(i18n.T("Jan 2, 2006 15:04"))))
+	} else if notify {
 		a.emit("error", id, i18n.Tf("%s: Drive has a newer save from another PC (%s, %s). Nothing was overwritten. Open the game's page to choose which save to keep.",
 			name, c.Machine, c.Created.Local().Format(i18n.T("Jan 2, 2006 15:04"))))
 	}
@@ -99,8 +107,22 @@ func (a *App) hConflict(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, ok())
 		return
 	}
-	switch b.Keep {
-	case "pc":
+	switch {
+	case b.Keep == "pc" && c.World != "":
+		// 0.9.6 (Minecraft): sadece o dünya. Bu bilgisayardaki dünyanın şu anki halinden yeni bir yedek alınıp
+		// yüklenir; dünya bu bilgisayarda yoksa bekleyen yedeği yüklenir.
+		a.update(id, func(g *Game) {
+			st := worldState(g, c.World)
+			st.CloudBaseHash, st.CloudBaseAt = c.Hash, c.Created
+			g.Conflict = nil
+		})
+		a.save()
+		go func() {
+			if err := a.backupGameOnly(id, "manual", c.World); err != nil {
+				a.uploadPending(id)
+			}
+		}()
+	case b.Keep == "pc":
 		// Drive'daki yedek silinmez; zaman çizelgesinde eski bir yedek olarak durur.
 		a.update(id, func(g *Game) {
 			g.CloudBaseHash, g.CloudBaseAt = c.Hash, c.Created
@@ -123,7 +145,7 @@ func (a *App) hConflict(w http.ResponseWriter, r *http.Request) {
 			}
 			a.emit("error", id, err.Error())
 		}()
-	case "drive":
+	case b.Keep == "drive":
 		if _, running := a.isRunning(id); running {
 			writeErr(w, i18n.E("can't restore a save while the game is running; close the game first"))
 			return

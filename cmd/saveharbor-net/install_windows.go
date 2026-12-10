@@ -48,20 +48,34 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, io.LimitReader(in, 64<<20)); err != nil {
-		out.Close()
+	n, err := io.Copy(out, io.LimitReader(in, 64<<20+1))
+	if err == nil && n > 64<<20 {
+		err = io.ErrShortWrite // 64 MB üstü: sessizce kırpma, hata ver
+	}
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
-	if err := out.Close(); err != nil {
-		return err
-	}
+	hadOld := false
 	if _, err := os.Stat(dst); err == nil {
 		_ = os.Remove(dst + ".old")
 		if err := os.Rename(dst, dst+".old"); err != nil {
+			_ = os.Remove(tmp)
 			return err
 		}
+		hadOld = true
 	}
-	return os.Rename(tmp, dst)
+	if err := os.Rename(tmp, dst); err != nil {
+		if hadOld {
+			_ = os.Rename(dst+".old", dst) // eski dosyayı geri koy
+		}
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 func stopService(s *mgr.Service) {

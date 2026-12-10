@@ -30,7 +30,7 @@ import (
 	"saveharbor/internal/winx"
 )
 
-const AppVersion = "0.9.5"
+const AppVersion = "0.9.6"
 
 // Settings kullanıcı ayarları.
 type Settings struct {
@@ -159,6 +159,33 @@ type Game struct {
 
 	// 0.9.2: kullanıcı "Geri getir" dedi: otomatik temizlikler (yaratıcı yazılım, genel klasör) bu oyuna dokunmaz.
 	Keep bool `json:"keep,omitempty"`
+
+	// 0.9.6: yedek sınırı ve sabitleme (her oyun için ayrı). KeepBackups 0 ise varsayılan: Minecraft'ta
+	// her sürümün her dünyası için 20, diğer oyunlarda Ayarlar'daki sayı (10).
+	KeepBackups int               `json:"keepBackups,omitempty"`
+	PinsOutside bool              `json:"pinsOutside,omitempty"` // sabitlenenler sınırın dışında (istenen kadar sabitlenir)
+	Pins        map[string]string `json:"pins,omitempty"`        // sabitli yedeğin dosya adı -> kovası (core.SlotKey; "" = oyunun tamamı)
+
+	// 0.9.6 (Minecraft): yedekler sürüm ve dünya bazında tutulur. Worlds: dünya klasörü (küçük harf) -> durum;
+	// UploadQueue: Drive'a yüklenmeyi bekleyen dünya yedekleri (eskiden yeniye); DriveSub: sürüm/dünya klasörlerinin Drive kimlikleri.
+	Worlds      map[string]*WorldState `json:"worlds,omitempty"`
+	UploadQueue []string               `json:"uploadQueue,omitempty"`
+	DriveSub    map[string]string      `json:"driveSub,omitempty"`
+}
+
+// WorldState bir Minecraft dünyasının yedek durumu (0.9.6).
+type WorldState struct {
+	Folder       string    `json:"folder"`         // saves altındaki klasör adı (dünyanın kalıcı kimliği)
+	Name         string    `json:"name"`           // oyunda görünen ad (level.dat LevelName)
+	Version      string    `json:"version"`        // en son oynandığı sürüm ("1.21.4"; bilinmiyorsa "")
+	Seed         string    `json:"seed,omitempty"` // tohum etiketi (core.WorldInfo.SeedTag): başka bilgisayardaki aynı adlı dünyadan ayırır
+	Hash         string    `json:"hash,omitempty"`
+	LastBackupAt time.Time `json:"lastBackupAt"`
+	LastFile     string    `json:"lastFile,omitempty"`
+	LastUploadAt time.Time `json:"lastUploadAt"`
+	// Bu bilgisayarın Drive'daki bu dünyayla en son aynı olduğu yedek (çakışma kontrolü, 0.9.1 ile aynı mantık).
+	CloudBaseHash string    `json:"cloudBaseHash,omitempty"`
+	CloudBaseAt   time.Time `json:"cloudBaseAt"`
 }
 
 // removedKey kaldırılan oyun kaydının anahtarı (Windows yolları büyük/küçük harf duyarsız).
@@ -205,6 +232,10 @@ type CloudConflict struct {
 	LocalAt  time.Time `json:"localAt"` // bu bilgisayarın yüklenmeyi bekleyen yedeği
 	Found    time.Time `json:"found"`
 	Notified bool      `json:"notified"`
+	// 0.9.6 (Minecraft): çakışma tek bir dünyada (Version sürüm klasörü, World dünya klasörü).
+	Version   string `json:"version,omitempty"`
+	World     string `json:"world,omitempty"`
+	WorldName string `json:"worldName,omitempty"`
 }
 
 type dataFile struct {
@@ -278,6 +309,8 @@ type App struct {
 	laterAt      time.Time
 	gameNoticeAt map[string]time.Time // arkadaş|oyun → son "oyuna girdi" bildirimi
 	upErrShown   map[string]bool      // Drive yükleme hatası bildirilmiş oyunlar (tekrar tekrar bildirilmesin)
+	limitNote    sync.Map             // 0.9.6: "oyun|kova" -> son bildirilen sınır durumu (aynı uyarı tekrar tekrar çıkmasın)
+	quotaAt      time.Time            // 0.9.6: Drive alanına en son ne zaman bakıldı (a.mu)
 
 	soc       *social.Service // arkadaşlar ve sohbet
 	coop      *coop.Manager   // Birlikte Oyna (0.8.0)
@@ -596,6 +629,26 @@ func copyGame(g *Game) *Game {
 	cp.Images = map[string]bool{}
 	for k, v := range g.Images {
 		cp.Images[k] = v
+	}
+	cp.UploadQueue = append([]string(nil), g.UploadQueue...)
+	if g.Pins != nil {
+		cp.Pins = make(map[string]string, len(g.Pins))
+		for k, v := range g.Pins {
+			cp.Pins[k] = v
+		}
+	}
+	if g.DriveSub != nil {
+		cp.DriveSub = make(map[string]string, len(g.DriveSub))
+		for k, v := range g.DriveSub {
+			cp.DriveSub[k] = v
+		}
+	}
+	if g.Worlds != nil {
+		cp.Worlds = make(map[string]*WorldState, len(g.Worlds))
+		for k, v := range g.Worlds {
+			w := *v
+			cp.Worlds[k] = &w
+		}
 	}
 	return &cp
 }

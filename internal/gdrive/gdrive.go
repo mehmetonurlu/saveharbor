@@ -96,6 +96,7 @@ type File struct {
 	AppProperties map[string]string `json:"appProperties"`
 	Trashed       bool              `json:"trashed"`
 	MD5           string            `json:"md5Checksum,omitempty"` // Drive'ın hesapladığı içerik özeti (0.9.1: bütünlük kontrolü)
+	Parents       []string          `json:"parents,omitempty"`     // 0.9.6: sürüm/dünya klasörlerinde hangi klasörde olduğu
 }
 
 // ErrCorrupt yüklenen/indirilen dosya Drive'daki ile birebir aynı değilse döner.
@@ -596,7 +597,7 @@ func qEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(s)
 }
 
-const fileFields = "id,name,mimeType,size,md5Checksum,createdTime,modifiedTime,appProperties,trashed"
+const fileFields = "id,name,mimeType,size,md5Checksum,createdTime,modifiedTime,appProperties,trashed,parents"
 
 // Search Drive sorgusu çalıştırır.
 func (c *Client) Search(ctx context.Context, q, orderBy string) ([]File, error) {
@@ -799,6 +800,81 @@ func (c *Client) Trash(ctx context.Context, fileID string) error {
 	}
 	resp.Body.Close()
 	return nil
+}
+
+// ListIn verilen klasörlerin doğrudan içindekileri tek sorguda (en fazla 40 klasörlük gruplarla) listeler.
+// folders true ise sadece klasörler, false ise sadece dosyalar.
+func (c *Client) ListIn(ctx context.Context, parents []string, folders bool) ([]File, error) {
+	var all []File
+	for len(parents) > 0 {
+		n := len(parents)
+		if n > 40 {
+			n = 40
+		}
+		var or []string
+		for _, p := range parents[:n] {
+			or = append(or, fmt.Sprintf("'%s' in parents", qEscape(p)))
+		}
+		parents = parents[n:]
+		op := "!="
+		if folders {
+			op = "="
+		}
+		q := fmt.Sprintf("trashed = false and mimeType %s '%s' and (%s)", op, FolderMime, strings.Join(or, " or "))
+		fs, err := c.Search(ctx, q, "createdTime desc")
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, fs...)
+	}
+	return all, nil
+}
+
+// FindByName SaveHarbor'un oluşturduğu (çöpte olmayan) dosyalar arasında adı tam bu olanları bulur.
+func (c *Client) FindByName(ctx context.Context, name string) ([]File, error) {
+	return c.Search(ctx, fmt.Sprintf("trashed = false and mimeType != '%s' and name = '%s'", FolderMime, qEscape(name)), "")
+}
+
+// SetProps dosyanın appProperties değerlerini günceller (verilmeyenler olduğu gibi kalır; "" olan silinir).
+func (c *Client) SetProps(ctx context.Context, fileID string, props map[string]string) error {
+	p := map[string]any{}
+	for k, v := range props {
+		if v == "" {
+			p[k] = nil
+		} else {
+			p[k] = v
+		}
+	}
+	b, _ := json.Marshal(map[string]any{"appProperties": p})
+	resp, err := c.do(ctx, "PATCH", apiBase+"/files/"+url.PathEscape(fileID), b, map[string]string{"Content-Type": "application/json; charset=UTF-8"})
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	return nil
+}
+
+// Quota Drive depolama alanı (bayt). Limit 0 ise sınırsız.
+type Quota struct {
+	Limit int64
+	Usage int64
+}
+
+// StorageQuota hesabın Drive alanını okur.
+func (c *Client) StorageQuota(ctx context.Context) (Quota, error) {
+	var r struct {
+		StorageQuota struct {
+			Limit string `json:"limit"`
+			Usage string `json:"usage"`
+		} `json:"storageQuota"`
+	}
+	if err := c.getJSON(ctx, apiBase+"/about?fields=storageQuota", &r); err != nil {
+		return Quota{}, err
+	}
+	var q Quota
+	q.Limit, _ = strconv.ParseInt(r.StorageQuota.Limit, 10, 64)
+	q.Usage, _ = strconv.ParseInt(r.StorageQuota.Usage, 10, 64)
+	return q, nil
 }
 
 // Rename dosya/klasör adını değiştirir.

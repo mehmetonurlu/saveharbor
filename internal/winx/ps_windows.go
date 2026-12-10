@@ -171,9 +171,11 @@ func BatchExeInfo(reqs []ExeInfoReq) []ExeInfo {
 		return nil
 	}
 	in := f.Name()
-	f.Write(inJSON)
-	f.Close()
 	defer os.Remove(in)
+	_, werr := f.Write(inJSON)
+	if cerr := f.Close(); werr != nil || cerr != nil {
+		return nil
+	}
 	s := `$ErrorActionPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Drawing
 $items = Get-Content -LiteralPath ` + PSQuote(in) + ` -Raw -Encoding UTF8 | ConvertFrom-Json

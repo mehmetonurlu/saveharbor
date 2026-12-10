@@ -209,13 +209,21 @@ func (a *App) setCustomImage(id, kind, src string) error {
 	}
 	defer in.Close()
 	_ = os.MkdirAll(a.path("cache", id), 0o755)
-	out, err := os.Create(a.imgPath(id, kind))
+	dst := a.imgPath(id, kind)
+	tmp := dst + ".tmp"
+	out, err := os.Create(tmp)
 	if err != nil {
 		return err
 	}
 	_, err = io.Copy(out, in)
-	out.Close()
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, dst) // yarım kopya eski görselin yerine geçmesin
+	}
 	if err != nil {
+		os.Remove(tmp)
 		return err
 	}
 	a.update(id, func(g *Game) { g.Images[kind] = true; g.Images["custom-"+kind] = true; g.ImgRev++ })

@@ -75,6 +75,12 @@ type Meta struct {
 	Reason  string    `json:"reason,omitempty"`
 	// Save zaman çizelgesi (0.9.1): yedek alındığında oyunun toplam oynama süresi (saniye).
 	PlaySeconds int64 `json:"playSeconds,omitempty"`
+	// Sürüm ve dünya bazlı yedek (0.9.6, Minecraft): oyunun sürümü, dünyanın klasör adı ve oyunda görünen adı.
+	// Boşsa yedek oyunun bütün save'ini kapsar.
+	Version   string `json:"version,omitempty"`
+	World     string `json:"world,omitempty"`
+	WorldName string `json:"worldName,omitempty"`
+	Seed      string `json:"seed,omitempty"` // dünya tohumunun kısa etiketi (WorldInfo.SeedTag)
 }
 
 // Collect kuralları bu bilgisayarda çözer ve yedeklenecek dosyaları toplar.

@@ -38,7 +38,7 @@ import (
 )
 
 const (
-	version      = "0.9.5"
+	version      = "0.9.6"
 	iconID       = 1
 	uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\SaveHarbor`
 )
@@ -347,12 +347,14 @@ func extract(f *zip.File, target string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, rc); err != nil {
-		out.Close()
+	_, err = io.Copy(out, rc)
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		os.Remove(tmp)
 		return err
 	}
-	out.Close()
 	if _, err := os.Stat(target); err == nil {
 		old := target + ".old"
 		os.Remove(old)

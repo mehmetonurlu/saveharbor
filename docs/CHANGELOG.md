@@ -3,6 +3,13 @@
 [← Back to the README](../README.md)
 
 
+**0.9.6** — Minecraft worlds by version, pinned backups, a limit per game
+- **Every Minecraft world on its own:** worlds are backed up separately and kept on Drive in a folder for the game version they were last played in (`Minecraft / v1.21.4 / My World /`), with the version, the world's name and the date and time in the file name (`minecraft-v1.21.4-My World-2026-12-10_10-29-05.zip`). Two worlds both called "My World" never mix, not even when two PCs each have a different "New World": a world is known by its folder and its seed.
+- **Pick the version, then the world:** the Save button asks which version, which world and which backup to download; the save timeline has the same filters, and a single world can be backed up by hand. Restoring replaces only that world, after backing up its current state; your other worlds aren't touched.
+- **Pin backups:** a pinned backup is never deleted automatically, on this PC or on Drive, and other PCs see the pin.
+- **A backup limit for each game:** Minecraft keeps 20 per world in each version, other games the number in Settings (10); every game can have its own. Pinned backups count toward the limit by default: you're warned when they get within 3 of it, and once all are pinned no new backup is taken. Or let pinned backups not count and pin as many as you like (SaveHarbor then warns when Drive is nearly full).
+- **Export:** save a copy of any backup to a folder on your PC.
+
 **0.9.5** — The library choice reaches everyone
 - **Asked on updates too:** 0.9.3 asked how the library should be built only on new installs, so most people (who update in the app or run setup over an existing install) never saw it and their library kept filling up with every program found. The setup wizard now shows the Library step on updates as well, with the current setting picked (the recommended "I'll build my library myself" when it was never chosen), and a SaveHarbor that updated itself asks once on its next start.
 - **Start your library over:** picking "I'll build my library myself" over a library that filled up on its own moves its games to the **Add game** list instead of deleting them. Each keeps its play time, save folders, backups and Drive folder, and comes back exactly as it was when ticked. Favorites, games added by hand and a game that's running stay in the library. The list shows each game's play time and whether its saves are backed up.

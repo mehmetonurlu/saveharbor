@@ -58,7 +58,43 @@ GAMES = [
     game(9, "Star Wars Jedi: Survivor", "registry", 31 * 3600, timedelta(days=60), ["cover"], store="ea"),
     game(10, "Assassin's Creed Mirage", "ubisoft", 18 * 3600, timedelta(days=90), ["cover"], store="ubisoft"),
     game(8, "Frostpunk", "gog", 12 * 3600, None, ["cover"], missing=True),
+    # 0.9.6: Minecraft: yedekler sürüm ve dünya bazında
+    game(11, "Minecraft", "minecraft", 64 * 3600, timedelta(hours=5), ["icon"], cloud=9, installDir="C:\\Users\\Mehmet\\AppData\\Roaming\\.minecraft",
+         saveRules=["<base>/saves"]),
 ]
+# Minecraft: dünyalar (klasör, ad, sürüm) ve yedekleri. "My World" iki tane: ad aynı, klasör farklı.
+MC_WORLDS = [("Benim Dunyam", "Benim Dunyam", "v1.21.4"), ("New World", "My World", "v1.21.4"), ("New World (1)", "My World", "v1.21.4"),
+             ("Hardcore", "Hardcore", "v1.20.1")]
+MC_PINS = {"mc-0-0.zip", "mc-0-2.zip"}
+
+
+def mc_backups(cloud=False):
+    out = []
+    for wi, (folder, name, ver) in enumerate(MC_WORLDS):
+        for i in range(5 if wi == 0 else 2):
+            nm = "mc-%d-%d.zip" % (wi, i)
+            b = dict(name=nm, created=iso(now - timedelta(hours=1 + i * 7 + wi * 3)), size=31_000_000 - i * 400_000, hash="m%d-%d" % (wi, i),
+                     machine="LAPTOP-WORK" if i else "DESKTOP-HOME", play=64 * 3600 - i * 7000, version=ver, world=folder, worldName=name, seed="a1b2c%d" % wi, pinned=nm in MC_PINS)
+            if cloud:
+                b["id"] = "cm%d%d" % (wi, i) + "x" * 10
+            else:
+                b.update(files=1840, reason="oyun-ici" if i % 2 else "auto", shot=False)
+            out.append(b)
+    # Benim Dunyam'ın eski sürümde (v1.20.1) oynandığı zamandan kalan yedekler
+    for i in range(3):
+        b = dict(name="mc-old-%d.zip" % i, created=iso(now - timedelta(days=20 + i)), size=22_000_000, hash="mo%d" % i, machine="LAPTOP-WORK",
+                 play=30 * 3600, version="v1.20.1", world="Benim Dunyam", worldName="Benim Dunyam", seed="a1b2c0", pinned=False)
+        if cloud:
+            b["id"] = "cmo%d" % i + "x" * 10
+        else:
+            b.update(files=1200, reason="auto", shot=False)
+        out.append(b)
+    if cloud:  # başka bilgisayarda aynı klasör adlı ("New World") ama başka bir dünya
+        out.append(dict(id="cnw" + "x" * 10, name="minecraft-v1.21.4-Kale-2026-12-09_21-00-00.zip", created=iso(now - timedelta(hours=14)), size=18_000_000, hash="nw",
+                        machine="DESKTOP-HOME", play=12 * 3600, version="v1.21.4", world="New World", worldName="Kale", seed="ffee01", pinned=False))
+    if cloud:  # 0.9.6'dan önceki, bütün dünyaları kapsayan yedek
+        out.append(dict(id="cleg" + "x" * 10, name="Minecraft_2026-11-02_20-10-00.zip", created=iso(now - timedelta(days=38)), size=60_000_000, hash="leg", machine="LAPTOP-WORK", play=20 * 3600))
+    return sorted(out, key=lambda b: b["created"], reverse=True)
 if "conflict" in sys.argv:  # 0.9.1: Drive'da başka bilgisayardan daha yeni save
     GAMES[0]["conflict"] = dict(id="c9", name="Cyberpunk 2077_2026-12-05_22-10-04.zip", created=iso(now - timedelta(hours=5)), machine="DESKTOP-HOME",
                                 size=47_000_000, hash="h9", localAt=iso(now - timedelta(minutes=40)), found=iso(now), notified=True)
@@ -68,7 +104,7 @@ STATE = dict(games=GAMES, settings=dict(libraryFolders=["D:\\Oyunlar"], keepBack
              google=dict(configured=True, embedded=True, signedIn="out" not in sys.argv, driveOk="nodrive" not in sys.argv, email="mehmet@example.com", name="Mehmet Onurlu", photo="", folder="SaveHarbor-Don't Delete"),
              profile=dict(sub="1", email="mehmet@example.com", name="Mehmet Onurlu", given="Mehmet", photoUrl="", photoRev=0,
                           created=iso(now - timedelta(days=12)), lastLogin=iso(now), logins=3),
-             rev=1, version="0.9.2", stores={"steam": "Steam", "epic": "Epic Games", "ea": "EA", "ubisoft": "Ubisoft", "gog": "GOG", "battlenet": "Battle.net", "xbox": "Xbox", "riot": "Riot Games"}, manifest=dict(count=19873, updated=iso(now - timedelta(days=2))), autostart=True,
+             rev=1, version="0.9.6", stores={"steam": "Steam", "epic": "Epic Games", "ea": "EA", "ubisoft": "Ubisoft", "gog": "GOG", "battlenet": "Battle.net", "xbox": "Xbox", "riot": "Riot Games"}, manifest=dict(count=19873, updated=iso(now - timedelta(days=2))), autostart=True,
              dataDir="C:\\Users\\Mehmet\\AppData\\Roaming\\SaveHarbor",
              launch="archive" if "archive" in sys.argv else "portable" if "portable" in sys.argv else "installed",  # 0.8.2
              setupUrl="https://github.com/mehmetonurlu/saveharbor/releases/latest/download/SaveHarbor-Setup.exe",
@@ -128,6 +164,14 @@ def make_image(gid, kind):
 
 def detail(gid):
     g = next(x for x in GAMES if x["id"] == gid)
+    if g["source"] == "minecraft":
+        pins = 20 if "full" in sys.argv else 17
+        return dict(game=g, rules=[dict(rule="<base>/saves", source="db", ignored=False, display=g["installDir"] + "\\saves", resolved=[g["installDir"] + "\\saves"])],
+                    backups=mc_backups(), local=dict(files=8120, size=310_000_000, newest=iso(now - timedelta(hours=5))), watch=dict(active=False, dirs=0),
+                    worlds=[dict(folder=f, name=n, version=v, seed="a1b2c%d" % i, mod=iso(now - timedelta(hours=5 + i))) for i, (f, n, v) in enumerate(MC_WORLDS)],
+                    limits=dict(limit=20, custom=0, default=20, pinsOutside=False, slots=True, warnMargin=3,
+                                buckets=[dict(bucket="v1.21.4/benim dunyam", pinned=pins if "warn" in sys.argv or "full" in sys.argv else 2,
+                                              warn="warn" in sys.argv or "full" in sys.argv, full="full" in sys.argv)]))
     rules = [dict(rule=r, source="db", ignored=False, display="C:\\Users\\Mehmet\\Saved Games\\CD Projekt Red\\Cyberpunk 2077",
                   resolved=["C:\\Users\\Mehmet\\Saved Games\\CD Projekt Red\\Cyberpunk 2077"]) for r in g["saveRules"]]
     reasons = ["geri-yukleme-oncesi", "oyun-ici", "auto", "oyun-ici", "auto", "manual"] if "undo" in sys.argv else ["oyun-ici", "auto", "oyun-ici", "auto", "manual", "auto"]
@@ -135,11 +179,23 @@ def detail(gid):
                     files=212, reason=reasons[i], hash="h%d" % i if i < 3 else "", machine="LAPTOP-WORK", play=g["playSeconds"] - i * 9000, shot=i != 2)
                for i in range(6)] if g["saveRules"] else []
     return dict(game=g, rules=rules, backups=backups, local=dict(files=214, size=49_100_000, newest=iso(now - timedelta(hours=20))),
-                watch=dict(active="run" in sys.argv and gid == "g07", dirs=2))
+                watch=dict(active="run" in sys.argv and gid == "g07", dirs=2), worlds=[],
+                limits=dict(limit=10, custom=0, default=10, pinsOutside=False, slots=False, warnMargin=3, buckets=[]))
 
 
 def compare(gid):
     g = next(x for x in GAMES if x["id"] == gid)
+    if g["source"] == "minecraft":
+        ws, seen = [], set()
+        for b in mc_backups(True):
+            if not b.get("world") or (b["version"], b["world"], b["seed"]) in seen:
+                continue
+            seen.add((b["version"], b["world"], b["seed"]))
+            local = next((w for w in MC_WORLDS if w[0] == b["world"]), None)
+            st = "noLocal" if not local else "otherWorld" if b["seed"] == "ffee01" else "otherVersion" if local[2] != b["version"] else "cloudNewer" if b["world"] == "New World" else "same"
+            ws.append(dict(version=b["version"], world=b["world"], worldName=b["worldName"], seed=b["seed"], latest=b, count=2,
+                           localVersion=local[2] if local else "", localName=local[1] if local else "", localNewest=iso(now - timedelta(hours=6)), state=st))
+        return dict(signedIn=True, hasRules=True, slots=True, worlds=ws, state="cloudNewer", localFiles=0, localNewest=ZERO)
     if not g["saveRules"]:
         return dict(signedIn=True, hasRules=False, state="none", localFiles=0, localNewest=ZERO)
     if not g["cloudCount"]:
@@ -276,6 +332,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, detail(gid))
             if parts[4] == "cloud-compare":
                 return self.send(200, compare(gid))
+            if parts[4] == "cloud" and gid == "g11":
+                return self.send(200, dict(signedIn=True, backups=mc_backups(True)))
             if parts[4] == "cloud":
                 cl = [dict(id="c%d" % i, name="Cyberpunk 2077_2026-11-%02d.zip" % (30 - i), created=iso(now - timedelta(days=(i // 2) * 2, hours=1 + i * 2, minutes=13 * i)),
                            size=47_000_000, hash="h%d" % i, machine="LAPTOP-WORK", play=0) for i in range(3)]
@@ -308,6 +366,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, dict(person=dict(uid="uRiley", name="Riley", photo=""), relation=""))
         if self.path == "/api/social/dm":
             return self.send(200, dict(id=DM))
+        if self.path.endswith("/pin"):  # 0.9.6
+            n = int(self.headers.get("Content-Length") or 0)
+            b = json.loads(self.rfile.read(n) or b"{}")
+            (MC_PINS.add if b.get("pin") else MC_PINS.discard)(b.get("name"))
+            c = len(MC_PINS)
+            return self.send(200, dict(ok=True, pinned=b.get("pin"), count=c, limit=20, warn=c >= 17, full=c >= 20, outside=False, driveErr=""))
         if self.path == "/api/coop/diag":
             return self.send(200, dict(nat="orta", ipv6=True, upnp=False, relay="ok 41ms", conflict="", myIp="10.77.23.188"))
         if self.path == "/api/coop/invite":

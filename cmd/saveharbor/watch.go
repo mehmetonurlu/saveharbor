@@ -7,6 +7,7 @@
 package main
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -178,7 +179,7 @@ func (a *App) liveBackup(id string) {
 	if !ok {
 		return
 	}
-	items, err := a.collect(g)
+	items, err := a.collectAll(g) // Minecraft: boyut sınırı her dünyaya ayrı uygulanır
 	if err != nil {
 		return
 	}
@@ -221,6 +222,11 @@ func (a *App) stopWatch(id string) {
 func (a *App) endSession(id string) {
 	a.watchMu.Lock()
 	delete(a.session, id)
+	for k := range a.session { // 0.9.6: Minecraft'ta her dünyanın kendi kaydı ("oyun|dünya")
+		if strings.HasPrefix(k, id+"|") {
+			delete(a.session, k)
+		}
+	}
 	a.watchMu.Unlock()
 }
 

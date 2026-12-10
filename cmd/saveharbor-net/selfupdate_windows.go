@@ -114,19 +114,26 @@ func extractNet(pkg, dir string) (map[string]bool, error) {
 		if name != "saveharbor-net.exe" && name != "wintun.dll" {
 			continue
 		}
+		if f.UncompressedSize64 > 64<<20 { // sessizce kırpılmış bir exe kurulmasın
+			return nil, io.ErrUnexpectedEOF
+		}
 		rc, err := f.Open()
 		if err != nil {
 			return nil, err
 		}
-		out, err := os.Create(filepath.Join(dir, name))
+		dst := filepath.Join(dir, name)
+		out, err := os.Create(dst)
 		if err != nil {
 			rc.Close()
 			return nil, err
 		}
-		_, err = io.Copy(out, io.LimitReader(rc, 64<<20))
+		_, err = io.Copy(out, rc)
 		rc.Close()
-		out.Close()
+		if cerr := out.Close(); err == nil {
+			err = cerr
+		}
 		if err != nil {
+			os.Remove(dst)
 			return nil, err
 		}
 		got[name] = true

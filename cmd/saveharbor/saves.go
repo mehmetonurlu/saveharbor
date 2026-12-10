@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -94,9 +93,23 @@ type LocalBackup struct {
 	Machine string    `json:"machine,omitempty"`
 	Play    int64     `json:"play,omitempty"` // yedek alındığında toplam oynama süresi (sn)
 	Shot    bool      `json:"shot,omitempty"` // yanında ekran görüntüsü var
+	// 0.9.6: sürüm/dünya bazlı yedek (Minecraft) ve sabitleme
+	Version   string `json:"version,omitempty"` // sürüm klasörü ("v1.21.4")
+	World     string `json:"world,omitempty"`   // dünya klasörü
+	WorldName string `json:"worldName,omitempty"`
+	Seed      string `json:"seed,omitempty"`
+	Pinned    bool   `json:"pinned,omitempty"`
+}
+
+func (b LocalBackup) bucket() string {
+	if b.World == "" {
+		return ""
+	}
+	return core.SlotKey(b.Version, b.World)
 }
 
 func (a *App) localBackups(id string) []LocalBackup {
+	g, _ := a.game(id)
 	entries, _ := os.ReadDir(a.backupDir(id))
 	var out []LocalBackup
 	for _, e := range entries {
@@ -111,7 +124,11 @@ func (a *App) localBackups(id string) []LocalBackup {
 		}
 		if m, err := core.ReadMeta(p); err == nil {
 			lb.Created, lb.Files, lb.Reason, lb.Hash, lb.Machine, lb.Play = m.Created, m.Files, m.Reason, m.Hash, m.Machine, m.PlaySeconds
+			if m.World != "" {
+				lb.Version, lb.World, lb.WorldName, lb.Seed = core.VersionFolder(m.Version), m.World, m.WorldName, m.Seed
+			}
 		}
+		lb.Pinned = g != nil && isPinned(g, lb.Name)
 		lb.Shot = isFile(shotPath(p))
 		out = append(out, lb)
 	}
@@ -119,32 +136,56 @@ func (a *App) localBackups(id string) []LocalBackup {
 	return out
 }
 
-func (a *App) pruneLocal(id string, keep int) {
+// pruneLocal bilgisayardaki yedekleri oyunun sınırına göre temizler (0.9.6: her kova ayrı, sabitliler kalır).
+func (a *App) pruneLocal(id string) {
+	g, ok := a.game(id)
+	if !ok {
+		return
+	}
+	limit := a.keepLimit(g)
 	list := a.localBackups(id)
-	n := 0
+	groups := map[string][]LocalBackup{}
+	safety := map[string]int{}
+	var gone []string
 	for _, b := range list {
 		if b.Reason == "geri-yukleme-oncesi" {
+			// geri yükleme öncesi güvenlik kopyalarından (her kovada) son 3'ü kalsın
+			safety[b.bucket()]++
+			if safety[b.bucket()] > 3 && !b.Pinned {
+				removeBackupFile(filepath.Join(a.backupDir(id), b.Name))
+				gone = append(gone, b.Name)
+			}
 			continue
 		}
-		n++
-		if n > keep {
-			removeBackupFile(filepath.Join(a.backupDir(id), b.Name))
+		groups[b.bucket()] = append(groups[b.bucket()], b)
+	}
+	for _, grp := range groups {
+		pinned := make([]bool, len(grp))
+		for i, b := range grp {
+			pinned[i] = b.Pinned
+		}
+		for _, i := range core.PruneList(pinned, limit, g.PinsOutside) {
+			removeBackupFile(filepath.Join(a.backupDir(id), grp[i].Name))
+			gone = append(gone, grp[i].Name)
 		}
 	}
-	// geri yükleme öncesi güvenlik kopyalarından son 3'ü kalsın
-	n = 0
-	for _, b := range list {
-		if b.Reason == "geri-yukleme-oncesi" {
-			n++
-			if n > 3 {
-				removeBackupFile(filepath.Join(a.backupDir(id), b.Name))
+	if len(gone) > 0 && len(g.UploadQueue) > 0 {
+		a.update(id, func(g *Game) {
+			for _, n := range gone {
+				g.UploadQueue = removeName(g.UploadQueue, n)
 			}
-		}
+			if slotGame(g) {
+				g.PendingUpload = len(g.UploadQueue) > 0
+			}
+		})
 	}
 }
 
 // backupGame oyunun save'lerini zip'ler; değişiklik yoksa (otomatikte) atlar. Sonra Drive'a yükler.
-func (a *App) backupGame(id, reason string) error {
+func (a *App) backupGame(id, reason string) error { return a.backupGameOnly(id, reason, "") }
+
+// backupGameOnly backupGame; world boş değilse (Minecraft) sadece o dünya yedeklenir.
+func (a *App) backupGameOnly(id, reason, world string) error {
 	mu := a.jobMutex(id)
 	mu.Lock()
 	defer mu.Unlock()
@@ -155,6 +196,17 @@ func (a *App) backupGame(id, reason string) error {
 	if len(effectiveRules(g)) == 0 {
 		if reason == "manual" {
 			return i18n.E("this game's save location is unknown; you can point to the save folder on the Saves tab")
+		}
+		return nil
+	}
+	if slotGame(g) {
+		return a.backupWorlds(g, reason, world)
+	}
+	// 0.9.6: sabitlenenler sınıra dahilse ve hepsi sabitliyse yeni yedek alınmaz.
+	if _, full := core.LimitStatus(a.keepLimit(g), pinCount(g, ""), g.PinsOutside); full {
+		a.noteLimit(g, "", "", true)
+		if reason == "manual" {
+			return i18n.Errf("all %d backups are pinned, so no new backup was taken. Unpin one, raise the limit or let pinned backups not count, on the Saves tab", a.keepLimit(g))
 		}
 		return nil
 	}
@@ -196,8 +248,11 @@ func (a *App) backupGame(id, reason string) error {
 	a.update(id, func(g *Game) {
 		g.LastBackupAt, g.LastBackupHash, g.LastBackupFile, g.PendingUpload = now, hash, name, true
 	})
-	a.rotateSession(id, name, reason)
-	a.pruneLocal(id, a.settings().KeepBackups)
+	a.rotateSession(id, id, name, reason)
+	a.pruneLocal(id)
+	if cur, ok := a.game(id); ok {
+		a.noteLimit(cur, "", "", false)
+	}
 	a.save()
 	if reason == "oyun-ici" {
 		a.emit("success", id, i18n.Tf("%s saved; caught the new save (%d files, %s).", g.Name, len(items), fmtSize(core.TotalSize(items))))
@@ -288,6 +343,10 @@ func (a *App) uploadPending(id string) {
 	um.(*sync.Mutex).Lock()
 	defer um.(*sync.Mutex).Unlock()
 	g, ok := a.game(id) // kilitten sonra oku: başka bir yükleme az önce bitirmiş olabilir
+	if ok && (slotGame(g) || len(g.UploadQueue) > 0) {
+		a.uploadWorlds(id) // 0.9.6: dünya yedekleri kendi sürüm/dünya klasörlerine
+		return
+	}
 	if !ok || !g.PendingUpload || g.LastBackupFile == "" {
 		return
 	}
@@ -315,10 +374,14 @@ func (a *App) uploadPending(id string) {
 			conflict = c
 			return errConflict
 		}
-		up, err := a.drive.Upload(ctx, folder, g.LastBackupFile, local, "application/zip", map[string]string{
+		props := map[string]string{
 			"shHash": g.LastBackupHash, "shCreated": g.LastBackupAt.UTC().Format(time.RFC3339), "shMachine": host,
-			"shPlay": fmt.Sprint(g.PlaySeconds),
-		})
+			"shPlay": fmt.Sprint(g.PlaySeconds), "shKey": core.PropValue("shKey", cloudKeys(g)[0]),
+		}
+		if isPinned(g, g.LastBackupFile) {
+			props["shPin"] = "1"
+		}
+		up, err := a.drive.Upload(ctx, folder, g.LastBackupFile, local, "application/zip", props)
 		if err == nil && up != nil {
 			a.sessionUploaded(id, g.LastBackupFile, up.ID)
 		}
@@ -378,6 +441,7 @@ func (a *App) uploadPending(id string) {
 	a.pruneCloud(ctx, id)
 	a.save()
 	a.emit("cloud", id, i18n.Tf("%s save uploaded to Google Drive.", g.Name))
+	a.checkQuota(ctx, id)
 }
 
 func (a *App) pruneCloud(ctx context.Context, id string) {
@@ -389,10 +453,6 @@ func (a *App) pruneCloud(ctx context.Context, id string) {
 	if err != nil {
 		return
 	}
-	keep := a.settings().KeepBackups
-	if keep < 1 {
-		keep = 1 // en azından son yüklenen kalsın
-	}
 	var zips []gdrive.File
 	for _, f := range files {
 		if strings.HasSuffix(strings.ToLower(f.Name), ".zip") {
@@ -401,15 +461,8 @@ func (a *App) pruneCloud(ctx context.Context, id string) {
 	}
 	// 0.9.2: zaman çizelgesi ve çakışma kontrolüyle aynı sıra: yedeğin alındığı an (shCreated).
 	// Drive'a yüklenme sırası farklı olabilir (ör. internetsizken alınıp sonra yüklenen yedek).
-	sort.SliceStable(zips, func(i, j int) bool { return cloudTime(zips[i]).After(cloudTime(zips[j])) })
-	for i, f := range zips {
-		if i >= keep {
-			_ = a.drive.Trash(ctx, f.ID)
-		}
-	}
-	if len(zips) > keep {
-		zips = zips[:keep]
-	}
+	// 0.9.6: oyunun kendi sınırı; sabitli yedekler silinmez.
+	zips = a.pruneCloudFiles(ctx, g, zips)
 	a.update(id, func(g *Game) {
 		g.CloudCount = len(zips)
 		if len(zips) > 0 {
@@ -436,6 +489,12 @@ type CloudBackup struct {
 	Hash    string    `json:"hash"`
 	Machine string    `json:"machine,omitempty"`
 	Play    int64     `json:"play,omitempty"`
+	// 0.9.6
+	Version   string `json:"version,omitempty"` // sürüm klasörü ("v1.21.4"); oyunun kök klasöründeyse ""
+	World     string `json:"world,omitempty"`
+	WorldName string `json:"worldName,omitempty"`
+	Seed      string `json:"seed,omitempty"`
+	Pinned    bool   `json:"pinned,omitempty"`
 }
 
 func (a *App) cloudBackups(ctx context.Context, id string) ([]CloudBackup, error) {
@@ -446,22 +505,16 @@ func (a *App) cloudBackups(ctx context.Context, id string) ([]CloudBackup, error
 	if !a.drive.SignedIn() {
 		return nil, gdrive.ErrNotSignedIn
 	}
-	folder, err := a.gameFolder(ctx, g, false)
+	// 0.9.6: kökteki yedekler ve (Minecraft) sürüm/dünya klasörlerindekiler birlikte.
+	files, folder, err := a.cloudTree(ctx, g)
 	if err != nil || folder == "" {
 		return nil, err
 	}
-	files, err := a.drive.List(ctx, folder)
-	if err != nil {
-		return nil, err
-	}
+	a.syncPins(ctx, id, files)
+	g, _ = a.game(id)
 	var out []CloudBackup
 	for _, f := range files {
-		if !strings.HasSuffix(strings.ToLower(f.Name), ".zip") {
-			continue
-		}
-		created := cloudTime(f)
-		play, _ := strconv.ParseInt(f.AppProperties["shPlay"], 10, 64)
-		out = append(out, CloudBackup{ID: f.ID, Name: f.Name, Created: created, Size: f.Size(), Hash: f.AppProperties["shHash"], Machine: f.AppProperties["shMachine"], Play: play})
+		out = append(out, cloudBackupOf(g, f))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Created.After(out[j].Created) })
 	a.update(id, func(g *Game) {
@@ -509,6 +562,9 @@ func (a *App) restoreZip(id, zipPath, label string) error {
 	if err := core.VerifyZip(zipPath); err != nil { // bozuk yedek: mevcut save'e hiç dokunma
 		return err
 	}
+	if m, err := core.ReadMeta(zipPath); err == nil && m.World != "" && slotGame(g) {
+		return a.restoreWorld(g, zipPath, m, label) // 0.9.6: sadece o dünya değişir
+	}
 	if err := a.safetyCopy(g); err != nil {
 		return err
 	}
@@ -526,7 +582,7 @@ func (a *App) restoreZip(id, zipPath, label string) error {
 		// diğer bilgisayarlara terk edilen save'i önerirdi. Yerelde, zaman çizelgesinde durmaya devam eder.
 		g.PendingUpload = false
 	})
-	a.pruneLocal(id, a.settings().KeepBackups)
+	a.pruneLocal(id)
 	a.save()
 	msg := i18n.Tf("%s: save restored %s (%d files).", g.Name, label, res.Written)
 	if res.Skipped > 0 {
@@ -569,6 +625,17 @@ func (a *App) restoreCloud(id, fileID string) error {
 		}
 	}
 	a.update(id, func(g *Game) {
+		if merr == nil && m.World != "" && slotGame(g) { // 0.9.6: bu dünya artık Drive'daki bu yedekte
+			if st := g.Worlds[strings.ToLower(m.World)]; st != nil && st.Seed != "" && m.Seed != "" && st.Seed != m.Seed {
+				return // başka bir dünyaydı; yanına yeni klasör olarak açıldı (restoreWorld)
+			}
+			st := worldState(g, m.World)
+			st.CloudBaseHash, st.CloudBaseAt = base, at
+			if g.Conflict != nil && strings.EqualFold(g.Conflict.World, m.World) {
+				g.Conflict = nil
+			}
+			return
+		}
 		g.CloudBaseHash, g.CloudBaseAt = base, at
 		if g.Conflict != nil && g.Conflict.ID == fileID {
 			g.Conflict = nil
@@ -612,7 +679,8 @@ type PlayCheck struct {
 func (a *App) playCheck(id string) PlayCheck {
 	g, ok := a.game(id)
 	// Drive'dan indirme sadece oyunun kendi "Buluttan save indir" anahtarı açıksa yapılır.
-	if !ok || !g.CloudRestore || !a.drive.SignedIn() || len(effectiveRules(g)) == 0 {
+	// 0.9.6: Minecraft'ta hangi dünyanın ineceğini kullanıcı Save düğmesinde seçer.
+	if !ok || !g.CloudRestore || !a.drive.SignedIn() || len(effectiveRules(g)) == 0 || slotGame(g) {
 		return PlayCheck{Action: "launch"}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
@@ -695,6 +763,9 @@ type CloudCompare struct {
 	LocalFiles  int          `json:"localFiles"`
 	LocalNewest time.Time    `json:"localNewest"`
 	State       string       `json:"state"` // none | same | cloudNewer | localNewer | noLocal
+	// 0.9.6 (Minecraft): Drive'daki her sürüm/dünya ayrı karşılaştırılır; kullanıcı sürümü ve dünyayı seçer.
+	Slots  bool           `json:"slots,omitempty"`
+	Worlds []WorldCompare `json:"worlds,omitempty"`
 }
 
 func (a *App) cloudCompare(ctx context.Context, id string) (CloudCompare, error) {
@@ -709,6 +780,12 @@ func (a *App) cloudCompare(ctx context.Context, id string) (CloudCompare, error)
 	list, err := a.cloudBackups(ctx, id)
 	if err != nil {
 		return out, err
+	}
+	if slotGame(g) {
+		out.Slots = true
+		g, _ = a.game(id)
+		out.Worlds, out.State = a.worldCompare(g, list)
+		return out, nil
 	}
 	items, _ := a.collect(g)
 	defer core.Cleanup(items)
@@ -746,16 +823,21 @@ func (a *App) cloudCompare(ctx context.Context, id string) (CloudCompare, error)
 
 // rotateSession oyun içi yedeği oturumun önceki oyun içi yedeğiyle değiştirir.
 // Oyun kapanınca alınan son yedek ("auto") da oturumun son oyun içi yedeğinin yerine geçer.
-func (a *App) rotateSession(id, name, reason string) {
+// key oturum kaydının anahtarı: oyun kimliği, Minecraft'ta "oyun|dünya" (0.9.6). Sabitlenmiş yedek değiştirilmez.
+func (a *App) rotateSession(id, key, name, reason string) {
 	if reason != "oyun-ici" && reason != "auto" {
 		return
 	}
+	g, _ := a.game(id)
 	a.watchMu.Lock()
-	prev := a.session[id]
+	prev := a.session[key]
 	if reason == "oyun-ici" {
-		a.session[id] = &sessionFiles{local: name}
+		a.session[key] = &sessionFiles{local: name}
 	} else {
-		delete(a.session, id)
+		delete(a.session, key)
+	}
+	if prev != nil && g != nil && isPinned(g, prev.local) {
+		prev = nil // kullanıcı bu yedeği sabitledi: yerinde kalsın
 	}
 	if prev != nil && prev.driveID != "" {
 		a.replaced[id] = append(a.replaced[id], prev.driveID)
@@ -763,12 +845,13 @@ func (a *App) rotateSession(id, name, reason string) {
 	a.watchMu.Unlock()
 	if prev != nil && prev.local != "" && prev.local != name {
 		removeBackupFile(filepath.Join(a.backupDir(id), prev.local))
+		a.update(id, func(g *Game) { g.UploadQueue = removeName(g.UploadQueue, prev.local) })
 	}
 }
 
-func (a *App) sessionUploaded(id, local, driveID string) {
+func (a *App) sessionUploaded(key, local, driveID string) {
 	a.watchMu.Lock()
-	if s := a.session[id]; s != nil && s.local == local {
+	if s := a.session[key]; s != nil && s.local == local {
 		s.driveID = driveID
 	}
 	a.watchMu.Unlock()
