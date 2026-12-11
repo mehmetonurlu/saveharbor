@@ -106,7 +106,7 @@ func IsMinecraftClient(cmdline string) bool {
 			return true
 		}
 	}
-	return false
+	return MinecraftEntryPoint(l) // 1.2: Prism/MultiMC oyunu kendi başlatıcı sınıfıyla açar (bkz. mcinstance.go)
 }
 
 // reMinecraftTitle Minecraft Java penceresinin başlığı: "Minecraft 26.4", "Minecraft* 1.21.4 - Singleplayer",
