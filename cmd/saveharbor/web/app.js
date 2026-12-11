@@ -49,6 +49,9 @@ function pref(k, def) { try { return localStorage.getItem('sh.' + k) || def; } c
 function setPref(k, v) { try { localStorage.setItem('sh.' + k, v); } catch (_) { /* yok */ } }
 const STORE_ORDER = ['steam', 'epic', 'gog', 'ea', 'ubisoft', 'battlenet', 'xbox', 'riot', ''];
 const storeName = (k) => (S.stores && S.stores[k]) || (k ? k : tx("Standalone"));
+// 1.2: Minecraft instance'ının launcher'ı (kartta küçük rozet). "other" ve varsayılan .minecraft rozetsiz.
+const MC_LAUNCHERS = { prism: 'Prism', multimc: 'MultiMC', curseforge: 'CurseForge', modrinth: 'Modrinth', atlauncher: 'ATLauncher', gdlauncher: 'GDLauncher' };
+const mcBadge = (l) => MC_LAUNCHERS[l] ? `<span class="badge st st-mc st-mc-${esc(l)}" lang="en">${esc(MC_LAUNCHERS[l])}</span>` : '';
 async function api(path, body) {
   const opt = { method: body === undefined ? 'GET' : 'POST', headers: { 'X-SH-Token': T } };
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
@@ -261,6 +264,7 @@ function phHTML(g) {
 function badgesHTML(g) {
   const b = [];
   if (g.store) b.push(`<span class="badge st st-${esc(g.store)}" lang="en">${esc(storeName(g.store))}</span>`);
+  if (g.mcLauncher) b.push(mcBadge(g.mcLauncher));
   if (isRunning(g.id)) b.push(`<span class="badge run">● ${tx("Playing")}</span>`);
   if (S.busy[g.id]) b.push(`<span class="badge pending">${esc(S.busy[g.id])}</span>`);
   else if (g.pendingUpload && S.google.signedIn) b.push(`<span class="badge pending">${I.up} ${tx("To upload")}</span>`);
@@ -865,7 +869,7 @@ async function foundPicker() {
   const meta = (f) => [f.playSeconds ? tx("Played {0}", fmtPlay(f.playSeconds)) : '', f.saves ? tx("Saves backed up") : ''].filter(Boolean).join(' · ');
   const rows = list.map((f) => `<label class="pick" data-name="${esc(lower(f.name))}"><input type="checkbox" value="${esc(f.id)}"><span class="bx"></span>
       <div class="grow"><div class="t" lang="en">${esc(f.name)}</div><div class="s mono">${esc(f.dir)}</div>${meta(f) ? `<div class="m">${esc(meta(f))}</div>` : ''}</div>
-      <span class="badge st st-${esc(f.store || 'none')}" lang="${f.store ? 'en' : LANG}">${esc(storeName(f.store || ''))}</span></label>`).join('');
+      ${f.mcLauncher && MC_LAUNCHERS[f.mcLauncher] ? mcBadge(f.mcLauncher) : `<span class="badge st st-${esc(f.store || 'none')}" lang="${f.store ? 'en' : LANG}">${esc(storeName(f.store || ''))}</span>`}</label>`).join('');
   const body = list.length
     ? `<p>${tx("Tick the games you want in your library. The others stay out; you can add them here any time.")}</p>
       <div class="found-tools"><input class="field" id="fpQ" placeholder="${tx("Search games…")}" autocomplete="off" spellcheck="false">

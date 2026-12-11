@@ -394,6 +394,12 @@ ol.steps code { font-family: Consolas, monospace; color: var(--cyan); font-size:
 .st-xbox { background: #2f7a2c !important; }
 .st-riot { background: #b8342f !important; }
 .st-none { background: #4a4852 !important; }
+/* 1.2: Minecraft instance launcher'ları */
+.st-mc { background: #3c6e2f !important; }
+.st-mc-prism { background: #5b3f8c !important; }
+.st-mc-multimc { background: #6a5a2a !important; }
+.st-mc-curseforge { background: #c4512a !important; }
+.st-mc-modrinth { background: #1b8a4c !important; }
 .group { margin-bottom: 34px; }
 .group-title { display: flex; align-items: center; gap: 12px; margin: 4px 0 16px; font-size: 18px; letter-spacing: .14em; text-transform: uppercase; font-stretch: 75%; }
 .group-title .dim { font-size: 12px; letter-spacing: .08em; text-transform: none; }
