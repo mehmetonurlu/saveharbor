@@ -1,6 +1,6 @@
 # SaveHarbor 1.2 planı: Minecraft instance desteği
 
-Durum: plan onaylandı, kodlama başlamadı. Kod haritası: docs/KOD-HARITASI.md.
+Durum: uygulandı (2026-12-11, `mc-instances-1.2` dalı); bağımsız inceleme ve yayın bekliyor. Kod haritası: docs/KOD-HARITASI.md.
 
 ## Amaç
 

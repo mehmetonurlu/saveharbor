@@ -1,6 +1,6 @@
 # SaveHarbor kod haritası (Claude için)
 
-Önce burayı oku, sonra yalnızca işle ilgili dosyaları aç. Güncel sürüm: 1.1.1 (bkz. "Sürüm numarası").
+Önce burayı oku, sonra yalnızca işle ilgili dosyaları aç. Güncel sürüm: 1.2.0 (bkz. "Sürüm numarası").
 Satır sayıları yaklaşıktır; dosya adlarını `grep -n "^func "` ile doğrula.
 
 ## 1. Genel bakış
@@ -52,12 +52,13 @@ Satır sayıları yaklaşıktır; dosya adlarını `grep -n "^func "` ile doğru
 | app.go | Ana durum ve veri modeli, `data.json` yükle/kaydet, `AppVersion` | `App`, `Settings`, `Game`, `WorldState`, `CloudConflict`, `newApp`, `loadData`, `save`, `touch`, `googleCreds` |
 | main.go | Giriş: tek örnek, pencere/tepsi, açılış modları, çıkış | `main`, `show/hide`, `openGame`, `trayMenu`, `relaunch`, `quit` |
 | server.go | Yerel HTTP sunucusu, tüm `/api/...` kayıtları (`handler()`), kimlik denetimi | `handler`, `hState`, `hAddGame`, `hFoundAdd`, `hLibraryMode`, `hGame`, `hBackup`, `hCloud`, `hCloudCompare`, `hRestore`, `embeddedGoogle` |
-| detect.go | Oyun tarama: klasör/exe puanlama, GOG/uninstall kayıt defteri, Minecraft ekleme | `gameScore`, `analyzeDir`, `inspectDir`, `pickExe`, `folderCandidates`, `defaultLibraryFolders`, `addMinecraft`, `buildExclusions` |
+| detect.go | Oyun tarama: klasör/exe puanlama, GOG/uninstall kayıt defteri | `gameScore`, `analyzeDir`, `inspectDir`, `pickExe`, `folderCandidates`, `defaultLibraryFolders`, `newGameFrom`, `buildExclusions` |
 | stores.go | Mağaza kütüphaneleri: Steam/Epic/Ubisoft/Xbox/Minecraft, Steam süre içe aktarma, oyun başlatma | `steamGames`, `epicGames`, `ubisoftGames`, `xboxGames`, `minecraftGames`, `minecraftLauncher`, `launchGame`, `importSteamPlaytime` |
 | library.go | Kütüphane modu (otomatik / "ben oluşturacağım"), raf (`shelved`) | `setLibraryMode`, `initLibraryMode`, `unshelveAllLocked`, `shelvedFoundLocked`, `keepOnReset` |
 | monitor.go | 3 sn'de bir süreç taraması: oynanıyor tespiti, süre sayma, Minecraft (komut satırı/pencere başlığı), bekleyen yükleme yeniden deneme | `monitorLoop`, `retryLoop`, `retryPending`, `hNotPlaying`, `minecraftSeen` |
 | watch.go | Oyun açıkken kayıt klasörü izleme (ReadDirectoryChangesW), canlı yedek | `startWatch`, `watchFire`, `liveBackup`, `endSession`, `lastPrint` |
 | saves.go | Yedek alma, yerel/Drive yedek listesi, yükleme, geri yükleme, sürüm-öncesi güvenlik kopyası, oturum yedeği döndürme | `backupGame`, `backupGameOnly`, `collect`, `localBackups`, `uploadPending`, `cloudBackups`, `safetyCopy`, `restoreZip`, `restoreCloud`, `restoreLocal`, `launch`, `cloudCheck`, `cloudCompare`, `playCheck`, `gameFolder`, `driveRoot` |
+| mcinstances.go | Minecraft instance'ları (1.2): tarama adayı, oynanıyor eşlemesi, öğrenilen yerler, 1.1.1 geçişi, `addMinecraft` | `mcInstanceCandidates`, `mcCandidate`, `mcLauncherExe`, `mcGameDirFromRoot`, `rememberMCLocked`, `migrateMCLocked`, `plainMCLocked`, `addMinecraft`, `defaultMCDir` |
 | worlds.go | Minecraft dünya bazlı yedek, sürüm/dünya Drive klasörleri, limit/sabit durumu | `mcWorlds`, `mcSavesDir`, `backupWorlds`, `collectWorld`, `keepLimit`, `defaultKeep`, `limitState`, `limitInfo`, `subFolder`, `worldFolder`, `pinCount`, `isPinned` |
 | pins.go | Yedek sabitleme (`shPin`), limit uygulama, dışa aktarma | `hPin`, `applyLimit`, `hExport`, `validBackupName` |
 | deletebackup.go | Yedek silme (PC / Drive / ikisi) (1.1.1) | `hDeleteBackup`, `deleteWhere` |
@@ -84,6 +85,7 @@ Satır sayıları yaklaşıktır; dosya adlarını `grep -n "^func "` ile doğru
 | manifest.go | Ludusavi/PCGamingWiki manifest YAML ayrıştırma, oyun eşleştirme | `Index`, `Entry`, `Rule` |
 | paths.go | Kayıt yolu değişkenleri, glob, portable<->zip yol | `Vars`, `Expand`, `Glob`, `Contract`, `PortableToZip` |
 | gamepath.go | Oyun klasörü/Java/Minecraft tespiti | `IsMinecraftClient`, `IsMinecraftWindowTitle`, `MinecraftGameDir` (--gameDir), `IsJavaExe`, `GenericGameDir`, `CleanGameName` |
+| mcinstance.go | Launcher instance'ları (1.2): Prism/MultiMC/CurseForge/Modrinth/ATLauncher/GDLauncher okuma, natives yolundan instance, exe/argüman | `MCInstance`, `ScanMCInstances`, `ReadMCInstance`, `MCInstanceAt`, `MCKnownRoots`, `PrismInstanceDir`, `MinecraftNativesRoot`, `MinecraftEntryPoint`, `MCLauncherExes`, `MCLaunchArgs` |
 | nbt.go | Minecraft `level.dat` okuma (dünya adı, sürüm, seed) | `ReadLevelDat`, `ParseLevelDat`, `WorldInfo` |
 | keep.go | Yedek sınırı, budama, sabitli sayımı, adlandırma, slot anahtarı | `LimitStatus`, `PruneList`, `BackupName`, `SlotKey`, `VersionFolder`, `PropValue`, `SafeName` |
 | conflict.go | Çakışma kararı | `SyncState`, `CloudState`, `CloudConflict` |
@@ -126,7 +128,7 @@ Satır sayıları yaklaşıktır; dosya adlarını `grep -n "^func "` ile doğru
 
 ## 4. Şu iş için şuraya bak
 - **Oyun tarama / kütüphane**: `detect.go` (puanlama, klasör), `stores.go` (mağazalar), `core/nongame.go` (oyun olmayanlar), `library.go` (otomatik/manuel mod, raf), `server.go` (`hAddGame`, `hFoundAdd`, `hLibraryMode`), `web/app.js` (Oyun ekle sayfası).
-- **Minecraft**: tespit `core/gamepath.go` (`MinecraftGameDir`, `IsMinecraftWindowTitle`), `monitor.go` (komut satırı/pencere başlığı, `mcTries`), `detect.go:addMinecraft`, `stores.go:minecraftGames`; dünya bazlı yedek `worlds.go` (`mcWorlds`, `backupWorlds`, `worldFolder`), seviye okuma `core/nbt.go`, Drive düzeni `core/keep.go` (`SlotKey`, `VersionFolder`, `BackupName`), `saves.go`. Oyunun Drive klasör anahtarları: `app.go:cloudKeys` (`gog:`, `steam:`, `db:`, `name:`); 1.2'deki `mc:<launcher>:<klasör>` anahtarı buraya eklenecek.
+- **Minecraft**: tespit `core/gamepath.go` (`MinecraftGameDir`, `IsMinecraftWindowTitle`), `monitor.go` (komut satırı/pencere başlığı, `mcTries`, `mcPlain`), `mcinstances.go:addMinecraft`, `stores.go:minecraftGames`; instance'lar (1.2) `core/mcinstance.go` + `mcinstances.go`, alanlar `Game.MCLauncher/MCInstance/CloudKey`, öğrenilen yerler `Settings.MCRoots/MCDirs`, arayüz rozeti `web/app.js:mcBadge`; dünya bazlı yedek `worlds.go` (`mcWorlds`, `backupWorlds`, `worldFolder`), seviye okuma `core/nbt.go`, Drive düzeni `core/keep.go` (`SlotKey`, `VersionFolder`, `BackupName`), `saves.go`. Oyunun Drive klasör anahtarları: `app.go:cloudKeys` (`gog:`, `steam:`, `db:`, `name:`); `Game.CloudKey` doluysa yalnızca o (instance'larda `mc:<launcher>:<klasör>`, 1.1.1'den geçen kartta eski anahtar, sonradan gelen .minecraft'ta `mc:default`) ve `saves.go:gameFolder` ada göre aramaz.
 - **Oynanıyor tespiti / süre takibi**: `monitor.go` (`monitorLoop`), `winx/proc_windows.go`, `core/gamepath.go`, `stores.go:importSteamPlaytime`, "oyun değil"/yoksay: `hNotPlaying`, `hUnignoreExe`.
 - **Yedekleme ve geri yükleme**: `saves.go`, `watch.go` (canlı), `core/backup.go`, `core/restoreguard.go`, `deletebackup.go`, `shots.go`; arayüz `web/app.js` (Saves sekmesi/zaman çizelgesi).
 - **Drive senkron ve klasör anahtarları**: `internal/gdrive`, `saves.go:driveRoot/gameFolder`, `worlds.go:subFolder/worldFolder` (appProperties `shWorld`, `shFolder`, `shWorldName`, `shPin`; değer üretimi `core.PropValue`).
@@ -141,13 +143,13 @@ Satır sayıları yaklaşıktır; dosya adlarını `grep -n "^func "` ile doğru
 - **Tema / çeviri**: `theme.go`, `web/theme.js`, `web/theme-harbor.css`; `internal/i18n/tr.go`, `web/i18n-tr.js`.
 - **Sorun raporu / çökme**: `diag.go`.
 
-### Sürüm numarası (1.1.1) geçtiği yerler — sürüm artırırken hepsini güncelle
-1. `cmd/saveharbor/app.go:33` — `const AppVersion = "1.1.1"` (asıl kaynak; release tag'i bundan türer)
-2. `cmd/saveharbor-net/main_windows.go:39` — `const Version = "1.1.1"`
-3. `cmd/setup/main.go:42` — `version = "1.1.1"`
-4. `tools/make_assets.py:233` — manifest `version="1.1.1.0"` (4 parçalı; `rsrc_windows_amd64.syso` bundan üretilir)
-5. `.github/workflows/release.yml:5` — yorumda "Release build (1.1.1)"
-Ayrıca: `docs/release-notes/vX.Y.Z.md` (yeni dosya), `docs/CHANGELOG.md`, `docs/FEATURES.md` (sürüm etiketli maddeler). Kod yorumlarındaki "(1.1.1)" etiketleri yalnızca açıklamadır.
+### Sürüm numarası (1.2.0) geçtiği yerler — sürüm artırırken hepsini güncelle
+1. `cmd/saveharbor/app.go:33` — `const AppVersion = "1.2.0"` (asıl kaynak; release tag'i bundan türer)
+2. `cmd/saveharbor-net/main_windows.go:39` — `const Version = "1.2.0"`
+3. `cmd/setup/main.go:42` — `version = "1.2.0"`
+4. `tools/make_assets.py:233` — manifest `version="1.2.0.0"` (4 parçalı; değiştirince `python3 tools/make_assets.py` çalıştır: `cmd/saveharbor` ve `cmd/setup` altındaki `rsrc_windows_amd64.syso` yeniden üretilir)
+5. `.github/workflows/release.yml:5` — yorumda "Release build (1.2.0)"
+Ayrıca: `docs/release-notes/vX.Y.Z.md` (yeni dosya), `docs/CHANGELOG.md`, `docs/FEATURES.md` (sürüm etiketli maddeler). Kod yorumlarındaki "(1.1.1)", "(1.2)" etiketleri yalnızca açıklamadır.
 
 ## 5. Gizli dosyalar
 - Asla commit'lenmez (`.gitignore`): `cmd/saveharbor/google_client.json`, `cmd/saveharbor/firebase_config.json`, `*anahtar*.txt`, `*.key`, `cmd/setup/payload.zip`, `dist/`, `dev/`. `firebase-adminsdk*` dosyaları da asla repoya girmez (`.gitignore`'da açık satırı yok; `*adminsdk*` eklemeyi öner, ama istenmeden değiştirme).
