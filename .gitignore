@@ -10,3 +10,6 @@ cmd/setup/payload.zip
 # Derlemek için *.example.json dosyasını kopyalayıp kendi değerlerini yaz.
 cmd/saveharbor/google_client.json
 cmd/saveharbor/firebase_config.json
+
+# Firebase Admin SDK service account keys
+*adminsdk*
