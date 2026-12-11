@@ -2,7 +2,7 @@
 # https://github.com/mehmetonurlu/saveharbor
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# Release build (1.1.1). Builds SaveHarbor on GitHub-hosted runners only, from this public repository, so the
+# Release build (1.2.0). Builds SaveHarbor on GitHub-hosted runners only, from this public repository, so the
 # SignPath Foundation can vouch that the signed files come from this source (docs/CODE_SIGNING.md).
 #
 #   - Push a tag "vX.Y.Z" (same as AppVersion in cmd/saveharbor/app.go): tests, build, signing (once SignPath is set
