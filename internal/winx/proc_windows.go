@@ -152,3 +152,20 @@ func WindowTitles() map[uint32][]string {
 	titlesOut = nil
 	return out
 }
+
+var procGetLongPathNameW = kernel32.NewProc("GetLongPathNameW")
+
+// LongPath 8.3 kısa adlı bir yolu (C:\Users\MEHMET~1\...) uzun adına çevirir; çevrilemezse aynen döndürür (1.2).
+// Prism, ASCII dışı karakterli instance yollarını Java'ya kısa adla verir.
+func LongPath(p string) string {
+	in, err := syscall.UTF16PtrFromString(p)
+	if err != nil {
+		return p
+	}
+	buf := make([]uint16, 1024)
+	n, _, _ := procGetLongPathNameW.Call(uintptr(unsafe.Pointer(in)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	if n == 0 || int(n) > len(buf) {
+		return p
+	}
+	return syscall.UTF16ToString(buf[:n])
+}

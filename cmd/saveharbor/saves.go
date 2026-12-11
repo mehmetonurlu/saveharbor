@@ -316,7 +316,7 @@ func (a *App) gameFolder(ctx context.Context, g *Game, create bool) (string, err
 			break
 		}
 	}
-	if found == nil {
+	if found == nil && g.CloudKey == "" { // 1.2: anahtarlı oyun (instance) başka bir oyunun aynı adlı klasörüne düşmesin
 		if found, err = a.drive.FindFolder(ctx, safeName(g.Name), root, "", ""); err != nil {
 			return "", err
 		}

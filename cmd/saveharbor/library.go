@@ -118,7 +118,7 @@ func (a *App) shelvedFoundLocked() []FoundGame {
 		if _, in := a.data.Games[id]; in || !shelvedGame(g) {
 			continue
 		}
-		out = append(out, FoundGame{ID: id, Name: cleanName(g.Name), Store: g.Store, Dir: filepath.Clean(g.InstallDir),
+		out = append(out, FoundGame{ID: id, Name: cleanName(g.Name), Store: g.Store, Dir: filepath.Clean(g.InstallDir), MCLauncher: g.MCLauncher,
 			PlaySeconds: g.PlaySeconds, Saves: !g.LastBackupAt.IsZero() || g.CloudCount > 0, Favorite: g.Favorite})
 	}
 	return out

@@ -38,8 +38,8 @@ func (a *App) monitorLoop() {
 		mc         int8 // Minecraft istemcisi mi: 0 bakılmadı, 1 evet, 2 hayır
 		mcTries    int8 // komut satırı okunamadıysa kaç kez denendi (1.1.1)
 		mcDir      string
+		mcAdd      bool // 1.2: kütüphanede olmayan instance için ekleme başlatıldı
 	}
-	mcAdding := false
 	procs := map[uint32]*procInfo{}
 	self, _ := os.Executable()
 	self = strings.ToLower(self)
@@ -83,7 +83,7 @@ func (a *App) monitorLoop() {
 		dirs := map[string]string{}
 		exact := map[string]string{} // exe yolu -> oyun
 		ignore := map[string]bool{}  // oyun+"|"+exe yolu: kullanıcı "Oynamıyorum" dedi
-		mcID := ""
+		mcID, mcPlain := "", ""
 		mcDirs := map[string]string{} // Minecraft klasörü -> oyun (birden fazla kurulum olabilir)
 		a.mu.Lock()
 		for _, g := range a.data.Games {
@@ -94,7 +94,13 @@ func (a *App) monitorLoop() {
 				ignore[g.ID+"|"+strings.ToLower(filepath.Clean(x))] = true
 			}
 			if g.Source == "minecraft" { // Minecraft Java'da çalışır: komut satırından tanınır
-				mcID = g.ID
+				// 1.2: klasörü okunamayan oyun varsayılan karta (launcher'sız Minecraft) yazılır; yoksa herhangi birine.
+				if mcID == "" || (g.MCLauncher == "" && mcPlain == "") {
+					mcID = g.ID
+				}
+				if g.MCLauncher == "" && mcPlain == "" {
+					mcPlain = g.ID
+				}
 				mcDirs[core.WinKey(g.InstallDir)] = g.ID
 				continue
 			}
@@ -130,6 +136,10 @@ func (a *App) monitorLoop() {
 					switch {
 					case core.IsMinecraftClient(cl):
 						pi.mc, pi.mcDir = 1, core.MinecraftGameDir(cl)
+						if pi.mcDir == "" && core.MinecraftEntryPoint(cl) {
+							// 1.2: Prism/MultiMC --gameDir vermez; instance natives yolundan bulunur.
+							pi.mcDir = mcGameDirFromRoot(core.MinecraftNativesRoot(cl))
+						}
 					case cl != "" || pi.mcTries >= 5:
 						pi.mc = 2
 					default:
@@ -137,14 +147,19 @@ func (a *App) monitorLoop() {
 					}
 				}
 				if pi.mc == 1 {
-					if mcID != "" {
-						if id = mcDirs[core.WinKey(pi.mcDir)]; id == "" {
-							id = mcID
-						}
-					} else if !mcAdding && pi.mcDir != "" && !a.settings().manualLibrary() {
-						// Kütüphanede Minecraft yok (ör. TLauncher başka klasöre kurmuş): oyunu açınca ekle.
-						// 0.9.3: kütüphanesini kendisi oluşturan kullanıcıya kendiliğinden eklenmez.
-						mcAdding = true
+					// 1.2: süre --gameDir'i eşleşen karta yazılır. Eşleşmeyen klasör (yeni instance, başka klasördeki
+					// Minecraft) kütüphaneye eklenir, sonraki turlardan itibaren süre ona yazılır. Elle kütüphanede
+					// eklenmez, "Oyun ekle" listesinde bekler (addMinecraft). Varsayılan karta yalnızca klasör hiç
+					// okunamadığında düşer.
+					switch d := mcDirs[core.WinKey(pi.mcDir)]; {
+					case d != "":
+						id = d
+					case pi.mcDir == "":
+						id = mcID
+					case mcPlain != "" && isDefaultMCDir(pi.mcDir):
+						id = mcPlain // .minecraft kütüphanede değil ama Minecraft'ı başka klasörde (1.1.1 davranışı)
+					case !pi.mcAdd:
+						pi.mcAdd = true
 						go a.addMinecraft(pi.mcDir)
 					}
 				}
@@ -167,6 +182,9 @@ func (a *App) monitorLoop() {
 		// 1.1.1: Minecraft açık görünmüyorsa pencere başlığına da bakılır ("Minecraft 26.4"). Komut satırı okunamayan ya da
 		// javaw.exe dışında bir adla açılan oyun da böylece sayılır. Launcher'ın penceresi ("Minecraft Launcher") eşleşmez.
 		if mcID != "" && !minecraftSeen(nowRunning, mcDirs) {
+			if mcPlain != "" {
+				mcID = mcPlain
+			}
 			for pid, titles := range winx.WindowTitles() {
 				pi := procs[pid]
 				if pi == nil || pi.path == "" || pi.path == self || core.NeverGameProcess(pi.path) {
@@ -178,8 +196,8 @@ func (a *App) monitorLoop() {
 				}
 				id := mcID
 				if pi.mcDir != "" {
-					if d := mcDirs[core.WinKey(pi.mcDir)]; d != "" {
-						id = d
+					if id = mcDirs[core.WinKey(pi.mcDir)]; id == "" {
+						continue // 1.2: kütüphanede olmayan instance (ekleniyor ya da elle kütüphanede bekliyor)
 					}
 				}
 				if ignore[id+"|"+pi.path] {

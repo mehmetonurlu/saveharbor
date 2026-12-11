@@ -72,6 +72,11 @@ type Settings struct {
 	// Kurulum sihirbazında (yeni kurulum ve güncelleme), ilk açılışta ya da Ayarlar → Oyun klasörleri'nden seçilir.
 	LibraryMode string `json:"libraryMode,omitempty"`
 
+	// 1.2: oyun açıkken öğrenilen Minecraft instance yerleri (MultiMC, taşınabilir Prism, özel klasörler).
+	// MCRoots: "launcher|instances klasörü"; MCDirs: tanınmayan launcher'ların oyun klasörleri. Taramada bakılır.
+	MCRoots []string `json:"mcRoots,omitempty"`
+	MCDirs  []string `json:"mcDirs,omitempty"`
+
 	// 0.9.6: tema. "classic" (boş) ya da "harbor" (Liman). Her temanın renkleri ayrı tutulur.
 	Theme      string             `json:"theme,omitempty"`
 	Palettes   map[string]Palette `json:"palettes,omitempty"`
@@ -177,6 +182,13 @@ type Game struct {
 	Worlds      map[string]*WorldState `json:"worlds,omitempty"`
 	UploadQueue []string               `json:"uploadQueue,omitempty"`
 	DriveSub    map[string]string      `json:"driveSub,omitempty"`
+
+	// 1.2 (Minecraft instance'ları): MCLauncher hangi launcher'ın instance'ı (core.MCPrism…; "" = varsayılan
+	// .minecraft), MCInstance launcher'daki kimliği (klasör adı). CloudKey doluysa Drive'da oyun yalnızca bu
+	// anahtarla aranır: instance'larda "mc:prism:<klasör>", 1.1.1'den gelen kartta eski anahtar ("name:minecraft").
+	MCLauncher string `json:"mcLauncher,omitempty"`
+	MCInstance string `json:"mcInstance,omitempty"`
+	CloudKey   string `json:"cloudKey,omitempty"`
 }
 
 // WorldState bir Minecraft dünyasının yedek durumu (0.9.6).
@@ -741,6 +753,9 @@ func (a *App) vars(g *Game) core.Vars {
 
 // cloudKeys oyunu Drive'da tanımak için kullanılan anahtarlar (en güvenilirden başlayarak).
 func cloudKeys(g *Game) []string {
+	if g.CloudKey != "" { // 1.2: instance'lar ve 1.1.1'den geçen kart; ad değişse de klasör aynı kalır
+		return []string{g.CloudKey}
+	}
 	var k []string
 	if g.GogID != 0 {
 		k = append(k, "gog:"+itoa64(g.GogID))

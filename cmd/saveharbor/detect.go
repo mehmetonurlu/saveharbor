@@ -34,6 +34,7 @@ type candidate struct {
 	SteamAppID                               int
 	Store, StoreID, StoreRoot, StoreUser     string
 	LaunchURI, PlaySource                    string
+	MCLauncher, MCInstance, CloudKey         string // 1.2: Minecraft instance'ı (bkz. Game)
 }
 
 func gameID(dir string) string {
@@ -608,6 +609,7 @@ func (a *App) scan() {
 	cands = append(cands, ubisoftGames()...)
 	cands = append(cands, xboxGames()...)
 	cands = append(cands, minecraftGames()...)
+	cands = append(cands, a.mcInstanceCandidates()...) // 1.2: Prism, CurseForge… instance'ları
 	cands = append(cands, uninstallRegistry(ex)...)
 	cands = append(cands, folderCandidates(folders, ex, cands)...)
 
@@ -628,14 +630,16 @@ func (a *App) scan() {
 	for _, c := range cands {
 		known = append(known, knownDir{c.Dir, c.Store != ""})
 	}
-	otherMC := false // kullanıcının Minecraft'ı başka klasörde zaten kütüphanede
+	// Kullanıcının Minecraft'ı başka klasörde (TLauncher'ın özel klasörü) zaten kütüphanede: boş .minecraft eklenmesin.
+	// 1.2: instance kartları bu kurala girmez; instance'lar ve .minecraft yan yana durur.
 	a.mu.Lock()
+	if a.migrateMCLocked() { // 1.2: 1.1.1'de "Minecraft" adıyla eklenmiş instance kartı
+		defer a.save()
+	}
+	otherMC := a.plainMCLocked()
 	for _, g := range a.data.Games {
 		if !g.Missing && g.Source != "minecraft" {
 			known = append(known, knownDir{g.InstallDir, g.Store != ""})
-		}
-		if !g.Missing && g.Source == "minecraft" {
-			otherMC = true
 		}
 	}
 	a.mu.Unlock()
@@ -675,7 +679,7 @@ func (a *App) scan() {
 		if c.Source != "minecraft" && (genericParent(c.Dir) || (c.Store == "" && container(c.Dir))) {
 			continue
 		}
-		if c.Source == "minecraft" && otherMC {
+		if c.Source == "minecraft" && c.MCLauncher == "" && otherMC {
 			if _, has := a.game(gameID(c.Dir)); !has {
 				continue
 			}
@@ -691,7 +695,7 @@ func (a *App) scan() {
 				a.touch()
 			}
 			if c.Source == "minecraft" && (c.Exe != "" || c.LaunchURI != "") && (g.Exe == "" || !isFile(g.Exe)) {
-				g.Exe, g.LaunchURI = c.Exe, c.LaunchURI // launcher sonradan kurulmuş
+				g.Exe, g.Args, g.LaunchURI = c.Exe, c.Args, c.LaunchURI // launcher sonradan kurulmuş
 				g.OfflineDone = false
 				a.touch()
 			}
@@ -853,9 +857,10 @@ type FoundGame struct {
 	Store string `json:"store"`
 	Dir   string `json:"dir"`
 	// 0.9.5: games set aside when the library was started over keep their record and show it here.
-	PlaySeconds int64 `json:"playSeconds,omitempty"`
-	Saves       bool  `json:"saves,omitempty"` // has save backups (on this PC or on Drive)
-	Favorite    bool  `json:"favorite,omitempty"`
+	PlaySeconds int64  `json:"playSeconds,omitempty"`
+	Saves       bool   `json:"saves,omitempty"` // has save backups (on this PC or on Drive)
+	Favorite    bool   `json:"favorite,omitempty"`
+	MCLauncher  string `json:"mcLauncher,omitempty"` // 1.2: Minecraft instance'ının launcher'ı (rozet)
 }
 
 // foundGames lists the games waiting to be added, by name.
@@ -877,7 +882,7 @@ func (a *App) foundGames() []FoundGame {
 		if name == "" {
 			name = prettyFolder(filepath.Base(c.Dir))
 		}
-		out = append(out, FoundGame{ID: id, Name: name, Store: c.Store, Dir: filepath.Clean(c.Dir)})
+		out = append(out, FoundGame{ID: id, Name: name, Store: c.Store, Dir: filepath.Clean(c.Dir), MCLauncher: c.MCLauncher})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if x, y := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name); x != y {
@@ -986,39 +991,19 @@ func (a *App) newGameFrom(c candidate) *Game {
 	}
 	applyStore(g, c)
 	g.Name = strings.TrimSpace(strings.NewReplacer("™", "", "®", "").Replace(g.Name))
-	return g
-}
-
-// addMinecraft oyun açıkken görülen Minecraft klasörünü (--gameDir) kütüphaneye ekler.
-func (a *App) addMinecraft(dir string) {
-	dir = filepath.Clean(dir)
-	if !isDir(dir) || genericParent(dir) {
-		return
-	}
-	id := gameID(dir)
-	a.mu.Lock()
-	for _, g := range a.data.Games {
-		if g.Source == "minecraft" && !g.Missing {
+	if c.Source == "minecraft" {
+		g.MCLauncher, g.MCInstance, g.CloudKey = c.MCLauncher, c.MCInstance, c.CloudKey
+		if g.CloudKey == "" {
+			// 1.2: 1.1.1'den gelen bir instance kartı "name:minecraft" anahtarını tutuyorsa, sonradan gelen .minecraft
+			// kartı o Drive klasörüne düşmesin.
+			a.mu.Lock()
+			if a.cloudKeyTakenLocked(cloudKeys(g)[0], g.ID) {
+				g.CloudKey = "mc:default"
+			}
 			a.mu.Unlock()
-			return
 		}
 	}
-	_, exists := a.data.Games[id]
-	a.mu.Unlock()
-	if exists {
-		return
-	}
-	c := candidate{Dir: dir, Name: "Minecraft", NameSource: "minecraft", Source: "minecraft", Exe: minecraftLauncher(dir)}
-	g := a.newGameFrom(c)
-	a.mu.Lock()
-	a.data.Games[id] = g
-	a.touch()
-	a.mu.Unlock()
-	a.save()
-	a.emit("success", id, i18n.T("Minecraft was added to the library."))
-	a.offlineInfo([]string{id})
-	go a.cloudCheck(id, true)
-	a.save()
+	return g
 }
 
 // addManual kullanıcının seçtiği exe'yi kütüphaneye ekler.
