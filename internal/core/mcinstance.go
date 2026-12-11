@@ -442,8 +442,12 @@ func MCLauncherExes(m MCInstance, env func(string) string) []string {
 	local, pf, pf86, ad := env("LOCALAPPDATA"), env("ProgramFiles"), env("ProgramFiles(x86)"), env("APPDATA")
 	switch m.Launcher {
 	case MCPrism:
+		if data != "" && strings.Contains(WinKey(data), "polymc") { // PolyMC: Prism'in exe'si bu instance'ı tanımaz
+			add(data, "polymc.exe")
+			add(local, "Programs", "PolyMC", "polymc.exe")
+			break
+		}
 		add(data, "prismlauncher.exe") // taşınabilir kurulum
-		add(data, "polymc.exe")
 		add(local, "Programs", "PrismLauncher", "prismlauncher.exe")
 		add(pf, "PrismLauncher", "prismlauncher.exe")
 		add(pf86, "PrismLauncher", "prismlauncher.exe")

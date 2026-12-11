@@ -135,6 +135,19 @@ func (a *App) rememberMCLocked(m core.MCInstance) bool {
 	return true
 }
 
+// removedLocked kullanıcı bu klasörün oyununu kütüphaneden kaldırdı mı (Ayarlar → Kütüphaneden kaldırılanlar)?
+func (a *App) removedLocked(dir string) bool {
+	if _, ok := a.data.RemovedGames[removedKey(dir)]; ok {
+		return true
+	}
+	for _, d := range a.data.Settings.Ignored {
+		if strings.EqualFold(filepath.Clean(d), filepath.Clean(dir)) {
+			return true
+		}
+	}
+	return false
+}
+
 // plainMCLocked kütüphanede launcher'sız (varsayılan .minecraft ya da TLauncher'ın özel klasörü) bir Minecraft var mı?
 func (a *App) plainMCLocked() bool {
 	for _, g := range a.data.Games {
@@ -169,7 +182,9 @@ func (a *App) migrateMCLocked() bool {
 			continue // TLauncher'ın özel klasörü gibi: varsayılan kart olarak kalır
 		}
 		if g.CloudKey == "" {
-			g.CloudKey = cloudKeys(g)[0]
+			// 1.1.1 bu kartı hep "Minecraft" adıyla ekledi; Drive klasörü o adın anahtarıyla oluştu. Kullanıcı kartın
+			// adını sonradan değiştirmiş olsa da klasörün anahtarı budur.
+			g.CloudKey = "name:" + core.Norm("Minecraft")
 		}
 		g.MCLauncher, g.MCInstance = m.Launcher, m.ID
 		if g.NameSource == "minecraft" { // kullanıcı adını değiştirdiyse dokunma
@@ -204,9 +219,9 @@ func (a *App) addMinecraft(dir string) {
 		m.Played = true
 	}
 	a.mu.Lock()
-	if _, exists := a.data.Games[id]; exists {
+	if _, exists := a.data.Games[id]; exists || a.removedLocked(dir) {
 		a.mu.Unlock()
-		return
+		return // kullanıcı bu kartı kütüphaneden kaldırdı: oynayınca geri gelmesin
 	}
 	plain := a.plainMCLocked()
 	if inst && m.Launcher == core.MCOther && !plain {
@@ -217,21 +232,30 @@ func (a *App) addMinecraft(dir string) {
 		return
 	}
 	manual := a.data.Settings.manualLibrary()
-	remembered := false
 	if inst {
-		remembered = a.rememberMCLocked(m)
+		a.rememberMCLocked(m)
+	} else if !isDefaultMCDir(dir) {
+		a.rememberMCLocked(core.MCInstance{Launcher: core.MCOther, GameDir: dir}) // taramada da bulunsun
 	}
 	a.mu.Unlock()
-	if manual {
-		if remembered {
-			a.save()
-		}
-		return
-	}
 	if inst {
 		c = mcCandidate(m)
 	} else {
 		c = candidate{Dir: dir, Name: "Minecraft", NameSource: "minecraft", Source: "minecraft", Exe: minecraftLauncher(dir)}
+	}
+	if manual {
+		// Elle kütüphane: eklenmez, bir sonraki taramayı beklemeden "Oyun ekle" listesinde görünür.
+		a.mu.Lock()
+		if _, sh := a.data.Shelved[id]; !sh {
+			if a.found == nil {
+				a.found = map[string]candidate{}
+			}
+			a.found[id] = c
+			a.touch()
+		}
+		a.mu.Unlock()
+		a.save()
+		return
 	}
 	g := a.newGameFrom(c)
 	a.mu.Lock()

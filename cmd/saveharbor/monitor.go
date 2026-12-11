@@ -94,12 +94,14 @@ func (a *App) monitorLoop() {
 				ignore[g.ID+"|"+strings.ToLower(filepath.Clean(x))] = true
 			}
 			if g.Source == "minecraft" { // Minecraft Java'da çalışır: komut satırından tanınır
-				// 1.2: klasörü okunamayan oyun varsayılan karta (launcher'sız Minecraft) yazılır; yoksa herhangi birine.
-				if mcID == "" || (g.MCLauncher == "" && mcPlain == "") {
-					mcID = g.ID
-				}
-				if g.MCLauncher == "" && mcPlain == "" {
+				// 1.2: klasörü okunamayan oyun varsayılan karta (launcher'sız Minecraft) yazılır. Yoksa her turda aynı
+				// kart seçilsin (map sırası rastgele): en son oynanan, eşitse kimliği küçük olan.
+				if g.MCLauncher == "" && (mcPlain == "" || g.ID < mcPlain) {
 					mcPlain = g.ID
+				}
+				if cur := a.data.Games[mcID]; mcID == "" || cur == nil || g.LastPlayed.After(cur.LastPlayed) ||
+					(g.LastPlayed.Equal(cur.LastPlayed) && g.ID < mcID) {
+					mcID = g.ID
 				}
 				mcDirs[core.WinKey(g.InstallDir)] = g.ID
 				continue
@@ -111,6 +113,9 @@ func (a *App) monitorLoop() {
 				continue
 			}
 			dirs[g.ID] = g.InstallDir
+		}
+		if mcPlain != "" {
+			mcID = mcPlain
 		}
 		a.mu.Unlock()
 
@@ -139,6 +144,8 @@ func (a *App) monitorLoop() {
 						if pi.mcDir == "" && core.MinecraftEntryPoint(cl) {
 							// 1.2: Prism/MultiMC --gameDir vermez; instance natives yolundan bulunur.
 							pi.mcDir = mcGameDirFromRoot(core.MinecraftNativesRoot(cl))
+						} else if pi.mcDir != "" {
+							pi.mcDir = winx.LongPath(filepath.Clean(filepath.FromSlash(pi.mcDir))) // 8.3 kısa ad gelebilir
 						}
 					case cl != "" || pi.mcTries >= 5:
 						pi.mc = 2
@@ -182,9 +189,6 @@ func (a *App) monitorLoop() {
 		// 1.1.1: Minecraft açık görünmüyorsa pencere başlığına da bakılır ("Minecraft 26.4"). Komut satırı okunamayan ya da
 		// javaw.exe dışında bir adla açılan oyun da böylece sayılır. Launcher'ın penceresi ("Minecraft Launcher") eşleşmez.
 		if mcID != "" && !minecraftSeen(nowRunning, mcDirs) {
-			if mcPlain != "" {
-				mcID = mcPlain
-			}
 			for pid, titles := range winx.WindowTitles() {
 				pi := procs[pid]
 				if pi == nil || pi.path == "" || pi.path == self || core.NeverGameProcess(pi.path) {
