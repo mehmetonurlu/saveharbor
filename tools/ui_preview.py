@@ -61,6 +61,15 @@ GAMES = [
     # 0.9.6: Minecraft: yedekler sürüm ve dünya bazında
     game(11, "Minecraft", "minecraft", 64 * 3600, timedelta(hours=5), ["icon"], cloud=9, installDir="C:\\Users\\Mehmet\\AppData\\Roaming\\.minecraft",
          saveRules=["<base>/saves"]),
+    # 1.2: Minecraft instance'ları: her biri ayrı kart, launcher rozetiyle
+    game(12, "Minecraft · All the Mods 9", "minecraft", 27 * 3600, timedelta(days=1), ["icon"], cloud=3,
+         installDir="C:\\Users\\Mehmet\\AppData\\Roaming\\PrismLauncher\\instances\\atm9\\minecraft", saveRules=["<base>/saves"],
+         exe="C:\\Users\\Mehmet\\AppData\\Local\\Programs\\PrismLauncher\\prismlauncher.exe", args='--launch "atm9"',
+         nameSource="minecraft", mcLauncher="prism", mcInstance="atm9", cloudKey="mc:prism:atm9"),
+    game(13, "Minecraft · Better MC", "minecraft", 9 * 3600, timedelta(days=6), ["icon"], cloud=1,
+         installDir="C:\\Users\\Mehmet\\curseforge\\minecraft\\Instances\\Better MC", saveRules=["<base>/saves"],
+         exe="C:\\Users\\Mehmet\\AppData\\Local\\Programs\\CurseForge Windows\\CurseForge.exe",
+         nameSource="minecraft", mcLauncher="curseforge", mcInstance="Better MC", cloudKey="mc:curseforge:better mc"),
 ]
 # Minecraft: dünyalar (klasör, ad, sürüm) ve yedekleri. "My World" iki tane: ad aynı, klasör farklı.
 MC_WORLDS = [("Benim Dunyam", "Benim Dunyam", "v1.21.4"), ("New World", "My World", "v1.21.4"), ("New World (1)", "My World", "v1.21.4"),
@@ -118,7 +127,9 @@ FOUND = [dict(id="f1", name="Baldur's Gate 3", store="steam", dir="D:\\SteamLibr
          dict(id="f5", name="Forza Horizon 5", store="xbox", dir="C:\\XboxGames\\Forza Horizon 5\\Content"),
          # 0.9.5: a game set aside when the library was started over keeps its record
          dict(id="f6", name="Counter-Strike 2", store="steam", dir="D:\\SteamLibrary\\steamapps\\common\\Counter-Strike Global Offensive", playSeconds=410 * 3600, saves=False),
-         dict(id="f7", name="Battlefield 1", store="ea", dir="C:\\Program Files\\EA Games\\Battlefield 1", playSeconds=52 * 3600 + 1200, saves=True)] if "manual" in sys.argv or "ask" in sys.argv else []
+         dict(id="f7", name="Battlefield 1", store="ea", dir="C:\\Program Files\\EA Games\\Battlefield 1", playSeconds=52 * 3600 + 1200, saves=True),
+         # 1.2: a Minecraft instance waits here in a manual library
+         dict(id="f8", name="Minecraft · Fabulously Optimized", store="", dir="C:\\Users\\Mehmet\\AppData\\Roaming\\ModrinthApp\\profiles\\Fabulously Optimized", mcLauncher="modrinth")] if "manual" in sys.argv or "ask" in sys.argv else []
 # "ask": the library was never set up (updated from before 0.9.5), so the app asks once
 STATE["settings"]["libraryMode"] = "manual" if "manual" in sys.argv else "" if "ask" in sys.argv else "auto"
 if "empty" in sys.argv:
