@@ -103,7 +103,7 @@ func (a *App) initLibraryMode() {
 // shelvedGame a game that was set aside is still wanted in the list: its folder is still there
 // and the user didn't remove it from SaveHarbor meanwhile.
 func shelvedGame(g *Game) bool {
-	return g.InstallDir != "" && isDir(g.InstallDir)
+	return g.InstallDir != "" && gamePresent(g)
 }
 
 // cleanName strips trademark signs from a display name.

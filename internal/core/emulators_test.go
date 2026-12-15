@@ -405,3 +405,21 @@ func TestRomTitle(t *testing.T) {
 		}
 	}
 }
+
+// Geri yükleme yalnızca kartın kendi dosyalarına yazabilmeli: başka oyunun kaydına dokunulmamalı.
+func TestEmuRulesRestoreGuard(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "savedata")
+	g := EmuGame{Dir: filepath.Join(root, "BLUS30443"), Root: root, Rules: []string{"<root>/" + esc("BLUS30443") + "*"}}
+	v := Vars{"base": g.Dir, "root": g.Root}
+	if !PathAllowed(filepath.Join(root, "BLUS30443-SLOT1", "USR-DATA"), g.Rules, v) {
+		t.Error("kendi kayıt klasörü izinli olmalı")
+	}
+	if PathAllowed(filepath.Join(root, "NPUB31154AUTO", "SAVE"), g.Rules, v) {
+		t.Error("başka oyunun klasörü izinli olmamalı")
+	}
+	ra := EmuGame{Dir: filepath.Join(root, "Mario [!]"), Root: root, Rules: []string{"<root>/" + esc("Mario [!]") + ".*"}}
+	v = Vars{"base": ra.Dir, "root": ra.Root}
+	if !PathAllowed(filepath.Join(root, "Mario [!].srm"), ra.Rules, v) || PathAllowed(filepath.Join(root, "Mario Kart.srm"), ra.Rules, v) {
+		t.Error("RetroArch kuralı yalnızca o ROM'un dosyasını kapsamalı")
+	}
+}

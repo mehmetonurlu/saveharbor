@@ -77,6 +77,10 @@ type Settings struct {
 	MCRoots []string `json:"mcRoots,omitempty"`
 	MCDirs  []string `json:"mcDirs,omitempty"`
 
+	// 1.3: oyun açıkken görülen emülatör exe'leri ("emülatör|exe yolu"); taşınabilir kurulumların kayıtları
+	// exe'nin yanında olduğu için taramada bakılır.
+	EmuExes []string `json:"emuExes,omitempty"`
+
 	// 0.9.6: tema. "classic" (boş) ya da "harbor" (Liman). Her temanın renkleri ayrı tutulur.
 	Theme      string             `json:"theme,omitempty"`
 	Palettes   map[string]Palette `json:"palettes,omitempty"`
@@ -189,6 +193,12 @@ type Game struct {
 	MCLauncher string `json:"mcLauncher,omitempty"`
 	MCInstance string `json:"mcInstance,omitempty"`
 	CloudKey   string `json:"cloudKey,omitempty"`
+
+	// 1.3 (emülatörler): Emu hangi emülatörün oyunu (core.Emulators), EmuCode oyunun oradaki kimliği (TitleID,
+	// seri no, ROM adı). EmuShared: emülatörün bütün oyunlarının tek kartı (PCSX2 hafıza kartları). Source "emulator".
+	Emu       string `json:"emu,omitempty"`
+	EmuCode   string `json:"emuCode,omitempty"`
+	EmuShared bool   `json:"emuShared,omitempty"`
 }
 
 // WorldState bir Minecraft dünyasının yedek durumu (0.9.6).

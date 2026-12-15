@@ -9,6 +9,8 @@
 package i18n
 
 var tr = map[string]string{
+	"memory cards": "hafıza kartları",
+	"hard disk":    "sabit disk",
 	"\n\nYou can remove it later from a command prompt opened as administrator with:\n": "\n\nSonra yönetici olarak açılan bir komut isteminde şununla kaldırabilirsin:\n",
 	" %d files couldn't be placed on this PC.":                                          " %d dosya bu bilgisayarda yerleştirilemedi.",
 	" (%d online)":            " (%d çevrimiçi)",

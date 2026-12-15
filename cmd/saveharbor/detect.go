@@ -34,7 +34,10 @@ type candidate struct {
 	SteamAppID                               int
 	Store, StoreID, StoreRoot, StoreUser     string
 	LaunchURI, PlaySource                    string
-	MCLauncher, MCInstance, CloudKey         string // 1.2: Minecraft instance'ı (bkz. Game)
+	MCLauncher, MCInstance, CloudKey         string   // 1.2: Minecraft instance'ı (bkz. Game)
+	Emu, EmuCode                             string   // 1.3: emülatör oyunu (bkz. Game, emulators.go)
+	EmuRules                                 []string // emülatör oyununun kayıt kuralları
+	EmuShared, EmuNoAuto                     bool
 }
 
 func gameID(dir string) string {
@@ -612,6 +615,7 @@ func (a *App) scan() {
 	cands = append(cands, a.mcInstanceCandidates()...) // 1.2: Prism, CurseForge… instance'ları
 	cands = append(cands, uninstallRegistry(ex)...)
 	cands = append(cands, folderCandidates(folders, ex, cands)...)
+	cands = append(cands, a.emuCandidates(cands)...) // 1.3: Eden, RPCS3, RetroArch… içindeki oyunlar
 
 	ignored := map[string]bool{}
 	for _, d := range set.Ignored {
@@ -628,7 +632,9 @@ func (a *App) scan() {
 	}
 	var known []knownDir
 	for _, c := range cands {
-		known = append(known, knownDir{c.Dir, c.Store != ""})
+		if c.Source != "emulator" { // emülatör kartlarının klasörü kayıt klasörü (ya da sadece kimlik)
+			known = append(known, knownDir{c.Dir, c.Store != ""})
+		}
 	}
 	// Kullanıcının Minecraft'ı başka klasörde (TLauncher'ın özel klasörü) zaten kütüphanede: boş .minecraft eklenmesin.
 	// 1.2: instance kartları bu kurala girmez; instance'lar ve .minecraft yan yana durur.
@@ -638,7 +644,7 @@ func (a *App) scan() {
 	}
 	otherMC := a.plainMCLocked()
 	for _, g := range a.data.Games {
-		if !g.Missing && g.Source != "minecraft" {
+		if !g.Missing && g.Source != "minecraft" && g.Source != "emulator" {
 			known = append(known, knownDir{g.InstallDir, g.Store != ""})
 		}
 	}
@@ -665,18 +671,18 @@ func (a *App) scan() {
 		if seen[key] || ignored[key] {
 			continue
 		}
-		if candidateNonGame(c) { // 1.0.1: oyun olmayan bilinen programlar (core/nongame.go)
+		if c.Source != "emulator" && candidateNonGame(c) { // 1.0.1: oyun olmayan bilinen programlar (core/nongame.go)
 			if g, has := a.game(gameID(c.Dir)); !has || !userVouched(g) {
 				continue
 			}
 		}
-		if isCreative(c.Name, c.Dir) { // Adobe, Blender, CAD… (0.9.1)
+		if c.Source != "emulator" && isCreative(c.Name, c.Dir) { // Adobe, Blender, CAD… (0.9.1)
 			// 0.9.2: kullanıcı geri getirdiyse (Keep) kayıt güncellenmeye devam etsin
 			if g, has := a.game(gameID(c.Dir)); !has || !g.Keep {
 				continue
 			}
 		}
-		if c.Source != "minecraft" && (genericParent(c.Dir) || (c.Store == "" && container(c.Dir))) {
+		if c.Source != "minecraft" && c.Source != "emulator" && (genericParent(c.Dir) || (c.Store == "" && container(c.Dir))) {
 			continue
 		}
 		if c.Source == "minecraft" && c.MCLauncher == "" && otherMC {
@@ -697,6 +703,9 @@ func (a *App) scan() {
 			if c.Source == "minecraft" && (c.Exe != "" || c.LaunchURI != "") && (g.Exe == "" || !isFile(g.Exe)) {
 				g.Exe, g.Args, g.LaunchURI = c.Exe, c.Args, c.LaunchURI // launcher sonradan kurulmuş
 				g.OfflineDone = false
+				a.touch()
+			}
+			if c.Source == "emulator" && refreshEmuLocked(g, c) {
 				a.touch()
 			}
 			if applyStore(g, c) {
@@ -734,7 +743,7 @@ func (a *App) scan() {
 		if g.Keep {
 			continue // kullanıcı Ayarlar'dan geri getirdi (0.9.2)
 		}
-		if g.Source != "manual" && !g.Favorite && len(g.UserRules) == 0 && isCreative(g.Name, g.InstallDir) {
+		if g.Source != "manual" && g.Source != "emulator" && !g.Favorite && len(g.UserRules) == 0 && isCreative(g.Name, g.InstallDir) {
 			wrong = append(wrong, g.ID)
 			creative = append(creative, g.ID)
 			continue
@@ -784,7 +793,7 @@ func (a *App) scan() {
 	// Kaldırılmış oyunlar
 	a.mu.Lock()
 	for _, g := range a.data.Games {
-		missing := !isDir(g.InstallDir)
+		missing := !gamePresent(g)
 		if missing != g.Missing {
 			g.Missing = missing
 			if !missing {
@@ -958,6 +967,9 @@ func (a *App) addFound(ids []string) []string {
 }
 
 func (a *App) newGameFrom(c candidate) *Game {
+	if c.Source == "emulator" {
+		return newEmuGame(c) // 1.3: klasörü kayıt klasörü; exe aranmaz
+	}
 	di := inspectDir(c.Dir)
 	g := &Game{
 		ID: gameID(c.Dir), InstallDir: filepath.Clean(c.Dir), Source: c.Source, AddedAt: time.Now(),
@@ -1095,7 +1107,7 @@ func candidateNonGame(c candidate) bool {
 
 // knownNonGame kayıt merkezi listeye (core/nongame.go) göre oyun olmayan bir programı mı gösteriyor?
 func knownNonGame(g *Game) bool {
-	if g == nil || g.Source == "minecraft" {
+	if g == nil || g.Source == "minecraft" || g.Source == "emulator" { // emülatör kartının adı oyunun adı
 		return false
 	}
 	switch {

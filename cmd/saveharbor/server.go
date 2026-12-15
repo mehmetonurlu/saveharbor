@@ -713,6 +713,9 @@ func (a *App) hOpen(w http.ResponseWriter, r *http.Request) {
 	switch b.What {
 	case "install":
 		target = g.InstallDir
+		if g.Source == "emulator" && !isDir(target) { // 1.3: kartın klasörü sadece kimlik olabilir
+			target = g.StoreRoot
+		}
 	case "backups":
 		_ = os.MkdirAll(a.backupDir(id), 0o755)
 		target = a.backupDir(id)
@@ -831,7 +834,7 @@ func (a *App) hRemovedRestore(w http.ResponseWriter, r *http.Request) {
 		delete(a.data.RemovedGames, removedKey(b.Dir))
 		if _, exists := a.data.Games[g.ID]; !exists && g.ID != "" {
 			g.Keep = true
-			g.Missing = !isDir(g.InstallDir)
+			g.Missing = !gamePresent(g)
 			a.data.Games[g.ID] = g
 			back = g
 		}

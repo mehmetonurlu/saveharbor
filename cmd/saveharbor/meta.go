@@ -89,7 +89,7 @@ func (a *App) offlineInfo(ids []string) {
 func (a *App) matchManifest(id string) bool {
 	ix := a.getManifest()
 	g, ok := a.game(id)
-	if !ok || ix == nil || g.Source == "minecraft" { // Minecraft'ın kuralı yerleşik (<base>/saves)
+	if !ok || ix == nil || g.Source == "minecraft" || g.Source == "emulator" { // kuralları yerleşik (Minecraft <base>/saves, emülatörler core/emulators.go)
 		return false
 	}
 	e, _ := ix.Find(g.GogID, g.SteamAppID, filepath.Base(g.InstallDir), g.Name, steammeta.CleanName(g.Name))
@@ -125,7 +125,9 @@ func (a *App) fetchOnline(id string, forceAppID int) bool {
 		return false
 	}
 	g, ok := a.game(id)
-	if !ok || (g.Source == "minecraft" && forceAppID == 0) { // Steam'de yok; "Minecraft Dungeons" gibi yanlış eşleşmesin
+	// Minecraft Steam'de yok ("Minecraft Dungeons" gibi yanlış eşleşmesin); emülatör oyunları da konsol oyunu,
+	// benzer adlı PC oyununun kapağı gelmesin (1.3). Kullanıcı Steam'den elle seçerse (forceAppID) gelir.
+	if !ok || ((g.Source == "minecraft" || g.Source == "emulator") && forceAppID == 0) {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)

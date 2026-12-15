@@ -42,6 +42,7 @@ func (a *App) monitorLoop() {
 	}
 	procs := map[uint32]*procInfo{}
 	self, _ := os.Executable()
+	emuW := &emuWatch{} // 1.3: emülatör kapanınca kısa tarama
 	self = strings.ToLower(self)
 	last := time.Now()
 	lastSave := time.Now()
@@ -85,6 +86,7 @@ func (a *App) monitorLoop() {
 		ignore := map[string]bool{}  // oyun+"|"+exe yolu: kullanıcı "Oynamıyorum" dedi
 		mcID, mcPlain := "", ""
 		mcDirs := map[string]string{} // Minecraft klasörü -> oyun (birden fazla kurulum olabilir)
+		var emuGames []emuRef         // 1.3: emülatör kartları (pencere başlığından tanınır)
 		a.mu.Lock()
 		for _, g := range a.data.Games {
 			if g.Missing || g.InstallDir == "" {
@@ -106,6 +108,10 @@ func (a *App) monitorLoop() {
 				mcDirs[core.WinKey(g.InstallDir)] = g.ID
 				continue
 			}
+			if g.Source == "emulator" { // klasörü kayıt klasörü: süreçle değil, emülatörün pencere başlığıyla eşleşir
+				emuGames = append(emuGames, emuRef{id: g.ID, emu: g.Emu, name: g.Name, code: g.EmuCode, shared: g.EmuShared})
+				continue
+			}
 			if core.GenericGameDir(g.InstallDir) {
 				if g.Exe != "" {
 					exact[strings.ToLower(filepath.Clean(g.Exe))] = g.ID
@@ -122,11 +128,23 @@ func (a *App) monitorLoop() {
 		nowRunning := map[string]bool{}
 		pids := map[string]map[uint32]bool{} // oyun -> süreçleri (ekran görüntüsü için)
 		trigger := map[string]string{}       // oyun -> onu "oynanıyor" yapan exe (bildirimde gösterilir)
+		emuSeen := map[string]string{}       // 1.3: açık emülatörler: kimlik -> exe
+		var titles map[uint32][]string       // pencere başlıkları (emülatör açıksa bir kez okunur)
 		for pid, pi := range procs {
 			if pi.path == "" || pi.path == self {
 				continue
 			}
 			id := exact[pi.path]
+			if em := core.EmulatorForExe(pi.path); em != nil {
+				// 1.3: emülatördeki oyun, emülatörün kendi kartından (klasör taramasıyla eklenmişse) önce gelir.
+				emuSeen[em.ID] = pi.path
+				if titles == nil {
+					titles = winx.WindowTitles()
+				}
+				if eid := emuMatch(titles[pid], em.ID, emuGames); eid != "" {
+					id = eid
+				}
+			}
 			if id == "" && !core.NeverGameProcess(pi.path) { // Steam istemcisi, yardımcılar, güncelleyiciler… asla oyun değil
 				id = core.OwnerDir(pi.path, dirs)
 			}
@@ -218,6 +236,7 @@ func (a *App) monitorLoop() {
 			}
 		}
 
+		emuW.after(a, emuSeen)
 		a.noteRunPIDs(pids)
 		if len(pids) > 0 {
 			a.maybeShots()
